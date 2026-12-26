@@ -1,14 +1,7 @@
 <template>
   <div class="time-page">
-    <header class="page-header">
-      <div class="page-title-group">
-        <h1 class="page-title">时光</h1>
-        <span class="page-subtitle">{{ todayFullLabel }}</span>
-      </div>
-    </header>
-
-    <!-- 1. 实时时钟与今日流逝大卡 -->
-    <section class="glass-card today-hero stagger-in">
+    <!-- 1. 实时时钟与今日流逝大卡（极简顶部：去掉多余“时光”大标题，直接呈现今日日期与实时时钟） -->
+    <section class="glass-card today-hero">
       <div class="th-top">
         <div class="th-left">
           <div class="th-badges">

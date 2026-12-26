@@ -2,7 +2,7 @@
   <div class="cal-page">
     <header class="page-header">
       <div class="page-title-group">
-        <button class="cal-ym-btn" type="button" aria-label="选择年月" @click="store.ymModalOpen = true">
+        <button class="cal-ym-btn" type="button" aria-label="选择年月" @click="openYmModal('ym')">
           <span class="cal-ym-text">{{ store.viewYear }}年{{ store.viewMonth }}月</span>
           <ChevronDown :size="18" :stroke-width="2" class="ym-chev" />
         </button>
@@ -361,7 +361,7 @@ import {
   parseDateKey,
 } from '../lib/calendarEngine.js';
 import { getCountdownsOnDate, resolveCountdownStatus } from '../lib/storage.js';
-import { navigate, selectDate, shiftMonth, store, todayKey } from '../stores/appStore.js';
+import { navigate, openYmModal, selectDate, shiftMonth, store, todayKey } from '../stores/appStore.js';
 
 const todayDate = parseDateKey(todayKey);
 const todayIsoWeek = getIsoWeekNumber(todayKey);

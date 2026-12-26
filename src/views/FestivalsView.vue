@@ -2,9 +2,9 @@
   <div>
     <header class="page-header">
       <div class="page-title-group">
-        <h1 class="page-title">假期与节气</h1>
-        <button class="fest-year-btn" type="button" aria-label="选择年份" @click="store.ymModalOpen = true">
-          {{ store.viewYear }} 年
+        <button class="cal-ym-btn" type="button" aria-label="选择年份" @click="openYmModal('year')">
+          <span class="cal-ym-text">{{ store.viewYear }}年</span>
+          <ChevronDown :size="18" :stroke-width="2" class="ym-chev" />
         </button>
       </div>
       <div class="header-actions desktop-header-actions">
@@ -66,10 +66,6 @@
           :class="[`h-tone-${h.tone}`, { 'is-past-card': h.isPast, 'is-ongoing-card': h.isOngoing }]"
           @click="jumpToCalendarDate(h.startKey)"
         >
-          <span class="hc-emblem" aria-hidden="true">
-            <FestivalGlyph :name="h.name" :size="19" />
-          </span>
-
           <div class="hc-main">
             <div class="hc-title-row">
               <span class="hc-name">{{ h.name }}</span>
@@ -90,31 +86,41 @@
       </div>
     </template>
 
-    <!-- 二十四节气：低饱和莫兰迪四季微色 + 紧凑双行（仅节气名与日期）+ 无右下角图标与对勾 -->
+    <!-- 二十四节气：四季 4 张通透大毛玻璃卡（春/夏/秋/冬），彻底消除 24 块碎卡片杂乱感 -->
     <template v-else>
-      <div v-if="visibleTerms.length === 0" class="glass-card empty-filter-card stagger-in">
+      <div v-if="seasonGroups.length === 0" class="glass-card empty-filter-card">
         <p class="ef-text">{{ store.viewYear }} 年暂无未过节气</p>
         <button class="soft-btn" type="button" @click="toggleShowPast">查看全年 24 节气</button>
       </div>
-      <div v-else class="terms-grid">
-        <button
-          v-for="t in visibleTerms"
-          :key="t.dateKey"
-          type="button"
-          class="glass-card term-card"
-          :class="[`season-${t.seasonKey}`, { 'is-current': t.isCurrent, 'is-past-card': t.isPast }]"
-          @click="jumpToCalendarDate(t.dateKey)"
+      <div v-else class="season-groups-grid">
+        <section
+          v-for="group in seasonGroups"
+          :key="group.key"
+          class="glass-card season-group-card"
+          :class="`season-${group.key}`"
         >
-          <div class="tc-top">
-            <span class="tc-name">{{ t.name }}</span>
-            <span class="tc-season-pill">{{ t.season }}</span>
+          <header class="sg-head">
+            <div class="sg-title-wrap">
+              <span class="sg-dot" aria-hidden="true"></span>
+              <span class="sg-name">{{ group.label }}</span>
+            </div>
+            <span class="sg-range">{{ group.range }}</span>
+          </header>
+
+          <div class="sg-terms-grid">
+            <button
+              v-for="t in group.terms"
+              :key="t.dateKey"
+              type="button"
+              class="sg-term-item"
+              :class="{ 'is-current': t.isCurrent, 'is-past-term': t.isPast }"
+              @click="jumpToCalendarDate(t.dateKey)"
+            >
+              <span class="sgt-name">{{ t.name }}</span>
+              <span class="sgt-date">{{ formatShortMd(t.dateKey) }}</span>
+            </button>
           </div>
-          <div class="tc-foot">
-            <span class="tc-date">{{ formatShortMd(t.dateKey) }}</span>
-            <span v-if="t.isCurrent" class="tc-live-dot" aria-label="当前节气" title="当前节气"></span>
-            <span v-else-if="!t.isPast" class="tc-days">{{ t.daysText }}</span>
-          </div>
-        </button>
+        </section>
       </div>
     </template>
   </div>
@@ -126,9 +132,8 @@
  * 低饱和莫兰迪多色体系；法定假日等高同行补班；二十四节气极简紧凑（仅展示节气名与日期）
  */
 import { computed } from 'vue';
-import { ChevronLeft, ChevronRight, Eye, EyeOff } from 'lucide-vue-next';
+import { ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff } from 'lucide-vue-next';
 import GlassSegmented from '../components/ui/GlassSegmented.vue';
-import FestivalGlyph from '../components/ui/FestivalGlyph.vue';
 import {
   diffDays,
   formatShortMd,
@@ -136,7 +141,7 @@ import {
   getYearHolidays,
   getYearSolarTerms,
 } from '../lib/calendarEngine.js';
-import { jumpToCalendarDate, store, todayKey, updatePrefs } from '../stores/appStore.js';
+import { jumpToCalendarDate, openYmModal, store, todayKey, updatePrefs } from '../stores/appStore.js';
 
 const todayYear = Number(todayKey.split('-')[0]);
 const showPast = computed(() => Boolean(store.prefs.showPastFestivals));
@@ -154,6 +159,21 @@ const HOLIDAY_TONES = {
   中秋节: 'iris',
   国庆节: 'coral',
 };
+
+const SEASON_META = [
+  { key: 'spring', cn: '春', label: '春季', range: '2~4月' },
+  { key: 'summer', cn: '夏', label: '夏季', range: '5~7月' },
+  { key: 'autumn', cn: '秋', label: '秋季', range: '8~10月' },
+  { key: 'winter', cn: '冬', label: '冬季', range: '11~1月' },
+];
+
+// 传统二十四节气标准顺序（确保冬季为立冬→小雪→大雪→冬至→小寒→大寒，不让 1 月跑到 12 月前面）
+const SOLAR_TERM_ORDER = [
+  '立春', '雨水', '惊蛰', '春分', '清明', '谷雨',
+  '立夏', '小满', '芒种', '夏至', '小暑', '大暑',
+  '立秋', '处暑', '白露', '秋分', '寒露', '霜降',
+  '立冬', '小雪', '大雪', '冬至', '小寒', '大寒',
+];
 
 function getSeasonKey(cn) {
   if (cn === '春') return 'spring';
@@ -214,22 +234,55 @@ const visibleTerms = computed(() => {
   if (store.viewYear !== todayYear || showPast.value) return allTerms.value;
   return allTerms.value.filter((t) => !t.isPast);
 });
+
+// 将二十四节气按四季归为 4 张通透大玻璃卡，并按标准节气序排列（立冬→大寒）
+const seasonGroups = computed(() => {
+  const list = visibleTerms.value;
+  return SEASON_META.map((meta) => ({
+    ...meta,
+    terms: list
+      .filter((t) => t.seasonKey === meta.key)
+      .sort((a, b) => SOLAR_TERM_ORDER.indexOf(a.name) - SOLAR_TERM_ORDER.indexOf(b.name)),
+  })).filter((g) => g.terms.length > 0);
+});
 </script>
 
 <style scoped>
-.fest-year-btn {
-  padding: 2px 8px;
-  border-radius: 999px;
+.cal-ym-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 0;
+  border-radius: 12px;
+  transition: background 0.16s ease;
+}
+
+.cal-ym-btn:hover {
   background: var(--glass-bg-soft);
-  border: 1px solid var(--glass-border-subtle);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-2);
+}
+
+.cal-ym-text {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ym-chev {
+  color: var(--ink-3);
 }
 
 @media (max-width: 919px) {
   .desktop-header-actions {
     display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .cal-ym-text {
+    font-size: 20px;
   }
 }
 
@@ -344,15 +397,24 @@ html[data-theme='dark'] .h-tone-coral { --h-fg: #df958b; }
 .hc-emblem {
   position: relative;
   z-index: 1;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   border-radius: 13px;
-  background: var(--h-bg);
+  background: linear-gradient(145deg, var(--h-bg) 0%, color-mix(in srgb, var(--h-bg) 60%, transparent) 100%);
+  border: 1px solid color-mix(in srgb, var(--h-fg) 22%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.52);
   color: var(--h-fg);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.hc-seal-char {
+  font-family: 'LXGW WenKai Screen', 'Noto Serif SC', 'Kaiti SC', 'Songti SC', serif;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .hc-main {
@@ -423,136 +485,120 @@ html[data-theme='dark'] .h-tone-coral { --h-fg: #df958b; }
   white-space: nowrap;
 }
 
-/* ==================== 二十四节气（与法定假日同源视觉语言 + 更鲜明的四季低饱和区分） ==================== */
-.terms-grid {
+/* ==================== 二十四节气：四季 4 张通透大毛玻璃卡（清爽秩序感） ==================== */
+.season-groups-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  grid-template-columns: 1fr;
+  gap: 12px;
 }
 
-.term-card {
-  --s-fg: #3b8269;
-  --s-bg: rgba(59, 130, 105, 0.14);
-  --s-glow: rgba(59, 130, 105, 0.14);
-  --s-border: rgba(59, 130, 105, 0.24);
-  position: relative;
-  overflow: hidden;
-  padding: 11px 12px;
-  border-radius: 16px;
-  border-color: var(--s-border);
+.season-group-card {
+  --s-fg: #2f8564;
+  --s-bg: rgba(47, 133, 100, 0.13);
+  padding: 14px 14px 12px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  text-align: left;
+  gap: 10px;
 }
 
-.term-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(150px circle at 10% 0%, var(--s-glow), transparent 76%);
-}
+.season-spring { --s-fg: #2f8564; --s-bg: rgba(47, 133, 100, 0.13); }
+.season-summer { --s-fg: #c2555a; --s-bg: rgba(194, 85, 90, 0.13); }
+.season-autumn { --s-fg: #b87a2e; --s-bg: rgba(184, 122, 46, 0.14); }
+.season-winter { --s-fg: #426cb0; --s-bg: rgba(66, 108, 176, 0.13); }
 
-/* 更清晰的四季低饱和莫兰迪色区分：春竹绿 / 夏珊瑚 / 秋琥珀 / 冬雾蓝 */
-.season-spring {
-  --s-fg: #2f8564;
-  --s-bg: rgba(47, 133, 100, 0.14);
-  --s-glow: rgba(47, 133, 100, 0.18);
-  --s-border: rgba(47, 133, 100, 0.24);
-}
-.season-summer {
-  --s-fg: #c2555a;
-  --s-bg: rgba(194, 85, 90, 0.14);
-  --s-glow: rgba(194, 85, 90, 0.18);
-  --s-border: rgba(194, 85, 90, 0.24);
-}
-.season-autumn {
-  --s-fg: #b87a2e;
-  --s-bg: rgba(184, 122, 46, 0.15);
-  --s-glow: rgba(184, 122, 46, 0.18);
-  --s-border: rgba(184, 122, 46, 0.24);
-}
-.season-winter {
-  --s-fg: #426cb0;
-  --s-bg: rgba(66, 108, 176, 0.14);
-  --s-glow: rgba(66, 108, 176, 0.18);
-  --s-border: rgba(66, 108, 176, 0.24);
-}
+html[data-theme='dark'] .season-spring { --s-fg: #6fc9a7; --s-bg: rgba(111, 201, 167, 0.16); }
+html[data-theme='dark'] .season-summer { --s-fg: #e88e93; --s-bg: rgba(232, 142, 147, 0.16); }
+html[data-theme='dark'] .season-autumn { --s-fg: #e2b16e; --s-bg: rgba(226, 177, 110, 0.16); }
+html[data-theme='dark'] .season-winter { --s-fg: #87afe8; --s-bg: rgba(135, 175, 232, 0.16); }
 
-html[data-theme='dark'] .season-spring { --s-fg: #6fc9a7; --s-bg: rgba(111, 201, 167, 0.15); --s-glow: rgba(111, 201, 167, 0.16); --s-border: rgba(111, 201, 167, 0.22); }
-html[data-theme='dark'] .season-summer { --s-fg: #e88e93; --s-bg: rgba(232, 142, 147, 0.15); --s-glow: rgba(232, 142, 147, 0.16); --s-border: rgba(232, 142, 147, 0.22); }
-html[data-theme='dark'] .season-autumn { --s-fg: #e2b16e; --s-bg: rgba(226, 177, 110, 0.15); --s-glow: rgba(226, 177, 110, 0.16); --s-border: rgba(226, 177, 110, 0.22); }
-html[data-theme='dark'] .season-winter { --s-fg: #87afe8; --s-bg: rgba(135, 175, 232, 0.15); --s-glow: rgba(135, 175, 232, 0.16); --s-border: rgba(135, 175, 232, 0.22); }
-
-.term-card:hover {
-  background: var(--glass-bg-strong);
-  transform: translateY(-2px);
-}
-
-.term-card.is-current {
-  border-color: var(--s-fg);
-  box-shadow: 0 6px 18px var(--s-bg);
-}
-
-.term-card.is-past-card {
-  opacity: 0.54;
-}
-
-.term-card.is-past-card:hover {
-  opacity: 0.9;
-}
-
-.tc-top,
-.tc-foot {
-  position: relative;
-  z-index: 1;
+.sg-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
+  padding: 0 2px 8px;
+  border-bottom: 1px solid var(--glass-border-subtle);
 }
 
-.tc-name {
-  font-size: 14.5px;
-  font-weight: 700;
-  color: var(--ink);
+.sg-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
 
-.term-card.is-current .tc-name {
-  color: var(--s-fg);
-}
-
-.tc-season-pill {
-  padding: 1px 6px;
-  border-radius: 6px;
-  background: var(--s-bg);
-  color: var(--s-fg);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1.4;
-}
-
-.tc-live-dot {
+.sg-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--s-fg);
   box-shadow: 0 0 0 3px var(--s-bg);
-  flex-shrink: 0;
 }
 
-.tc-days {
-  font-size: 10.5px;
+.sg-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.sg-range {
+  font-size: 11px;
   font-weight: 600;
-  color: var(--s-fg);
-  white-space: nowrap;
-}
-
-.tc-date {
-  font-size: 11.5px;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
+}
+
+.sg-terms-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sg-term-item {
+  padding: 9px 6px;
+  border-radius: 13px;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.sg-term-item:hover:not(.is-current) {
+  background: var(--s-bg);
+}
+
+.sg-term-item:active {
+  transform: scale(0.95);
+}
+
+.sg-term-item.is-past-term {
+  opacity: 0.48;
+}
+
+.sg-term-item.is-current {
+  background: var(--accent-grad);
+  box-shadow: 0 6px 16px -2px var(--accent-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  opacity: 1;
+}
+
+.sgt-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.sg-term-item.is-current .sgt-name {
+  color: #ffffff;
+}
+
+.sgt-date {
+  font-size: 11px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.sg-term-item.is-current .sgt-date {
+  color: rgba(255, 255, 255, 0.88);
 }
 
 @media (min-width: 920px) {
@@ -561,9 +607,9 @@ html[data-theme='dark'] .season-winter { --s-fg: #87afe8; --s-bg: rgba(135, 175,
     gap: 12px;
   }
 
-  .terms-grid {
-    grid-template-columns: repeat(6, 1fr);
-    gap: 9px;
+  .season-groups-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
   }
 }
 </style>

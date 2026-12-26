@@ -76,17 +76,30 @@
     <Teleport to="body">
       <div class="mobile-dock-wrap" :class="{ 'has-settings-open': store.settingsOpen }">
         <nav
+          ref="mobileTabbarRef"
           class="mobile-tabbar"
+          :class="{ 'is-dock-dragging': dockDragging }"
           aria-label="底部导航"
           :style="{ '--pill-count': navItems.length, '--active-index': activeNavIndex }"
+          @touchstart.passive="onDockTouchStart"
+          @touchmove="onDockTouchMove"
+          @touchend.passive="onDockTouchEnd"
+          @touchcancel.passive="onDockTouchEnd"
         >
-          <span class="pill-glider is-mobile" aria-hidden="true"></span>
+          <span
+            class="pill-glider is-mobile"
+            :class="{ 'is-liquid-active': dockDragging }"
+            :style="dockGliderStyle"
+            aria-hidden="true"
+          ></span>
           <button
-            v-for="item in navItems"
+            v-for="(item, idx) in navItems"
             :key="item.id"
             type="button"
             class="tab-btn"
-            :class="{ 'is-active': store.route === item.id }"
+            :class="{
+              'is-active': dockDragging ? dockHoverIndex === idx : store.route === item.id,
+            }"
             @click="navigate(item.id)"
           >
             <component :is="item.icon" :size="18" :stroke-width="1.9" />
@@ -134,9 +147,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
   CalendarDays,
+  CalendarRange,
   Clock,
-  Grid2x2,
-  Sparkles,
+  Palmtree,
   Hourglass,
   SlidersHorizontal,
   Moon,
@@ -164,8 +177,8 @@ import GlassToast from './components/ui/GlassToast.vue';
 // 主导航顺序按使用频率与时间尺度自然递进：日历 -> 年历 -> 假期 -> 倒数 -> 时光
 const navItems = [
   { id: 'calendar', label: '日历', icon: CalendarDays, component: CalendarView },
-  { id: 'year', label: '年历', icon: Grid2x2, component: YearView },
-  { id: 'festivals', label: '假期', icon: Sparkles, component: FestivalsView },
+  { id: 'year', label: '年历', icon: CalendarRange, component: YearView },
+  { id: 'festivals', label: '假期', icon: Palmtree, component: FestivalsView },
   { id: 'countdown', label: '倒数', icon: Hourglass, component: CountdownView },
   { id: 'time', label: '时光', icon: Clock, component: TimeView },
 ];
@@ -177,6 +190,83 @@ const activeComponent = computed(
 const activeNavIndex = computed(() =>
   Math.max(0, navItems.findIndex((n) => n.id === store.route))
 );
+
+// ==================== iOS 液态拟态玻璃底栏：长按或按住左右拖动跟手切菜单 ====================
+const mobileTabbarRef = ref(null);
+const dockDragging = ref(false);
+const dockGliderX = ref(0);
+const dockHoverIndex = ref(0);
+let dockTouchOrigin = null;
+let dockHoldTimer = null;
+
+const dockGliderStyle = computed(() => {
+  if (!dockDragging.value) return {};
+  return {
+    transform: `translate3d(${dockGliderX.value}px, 0, 0) scale(1.06, 1.12)`,
+    transition: 'none',
+  };
+});
+
+function updateDockDragPosition(clientX) {
+  const el = mobileTabbarRef.value;
+  if (!el) return;
+  const rect = el.getBoundingClientRect();
+  const pad = 4;
+  const innerW = Math.max(1, rect.width - pad * 2);
+  const slotW = innerW / navItems.length;
+  const rawX = clientX - rect.left - pad - slotW / 2;
+  const clampedX = Math.max(0, Math.min(innerW - slotW, rawX));
+  dockGliderX.value = clampedX;
+  const idx = Math.max(0, Math.min(navItems.length - 1, Math.floor((clientX - rect.left - pad) / slotW)));
+  dockHoverIndex.value = idx;
+}
+
+function clearDockHoldTimer() {
+  if (dockHoldTimer) {
+    clearTimeout(dockHoldTimer);
+    dockHoldTimer = null;
+  }
+}
+
+function onDockTouchStart(e) {
+  if (e.touches.length !== 1) return;
+  const t = e.touches[0];
+  dockTouchOrigin = { x: t.clientX, y: t.clientY };
+  dockHoverIndex.value = activeNavIndex.value;
+  clearDockHoldTimer();
+  // 长按 150ms 即刻浮起进入液态玻璃拖动状态
+  dockHoldTimer = setTimeout(() => {
+    if (!dockTouchOrigin) return;
+    dockDragging.value = true;
+    updateDockDragPosition(dockTouchOrigin.x);
+  }, 150);
+}
+
+function onDockTouchMove(e) {
+  if (!dockTouchOrigin || e.touches.length !== 1) return;
+  const t = e.touches[0];
+  const dx = Math.abs(t.clientX - dockTouchOrigin.x);
+  if (!dockDragging.value && dx >= 6) {
+    clearDockHoldTimer();
+    dockDragging.value = true;
+  }
+  if (dockDragging.value) {
+    if (e.cancelable) e.preventDefault();
+    updateDockDragPosition(t.clientX);
+  }
+}
+
+function onDockTouchEnd() {
+  clearDockHoldTimer();
+  if (dockDragging.value) {
+    const target = navItems[dockHoverIndex.value];
+    dockDragging.value = false;
+    if (target && target.id !== store.route) {
+      navigate(target.id);
+    }
+  }
+  dockTouchOrigin = null;
+}
 
 // 追踪菜单切换方向：点右侧菜单(+1)从右推入，点左侧菜单(-1)从左推入，让「推移」动画更灵动自然
 const navDirection = ref(1);
@@ -352,6 +442,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  clearDockHoldTimer();
   document.documentElement.classList.remove('modal-open');
   window.removeEventListener('keydown', onKeydown);
 });
@@ -482,17 +573,24 @@ onBeforeUnmount(() => {
   grid-template-columns: repeat(var(--pill-count, 5), minmax(0, 1fr));
   align-items: center;
   padding: 4px;
-  background: var(--glass-bg-strong);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--glass-border);
-  border-radius: 20px;
-  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.11), var(--glass-inset);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.72) 100%);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 22px;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.95);
   overflow: hidden;
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
-/* 复刻 usage-monitor 一体长药丸滑块（GPU translate3d 丝滑跟移） */
+html[data-theme='dark'] .mobile-tabbar,
+html[data-theme='dark'] .mobile-settings-dock {
+  background: linear-gradient(180deg, rgba(30, 38, 62, 0.88) 0%, rgba(18, 24, 42, 0.78) 100%);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* 复刻 iOS 液态玻璃长药丸滑块（GPU translate3d 丝滑跟移 + 顶部镜面亮边） */
 .pill-glider {
   position: absolute;
   top: 4px;
@@ -501,7 +599,7 @@ onBeforeUnmount(() => {
   width: calc((100% - 8px) / var(--pill-count, 5));
   border-radius: 999px;
   background: var(--accent-grad);
-  box-shadow: 0 6px 18px var(--accent-shadow);
+  box-shadow: 0 6px 18px var(--accent-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.38);
   transform: translate3d(calc(var(--active-index, 0) * 100%), 0, 0);
   transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
@@ -509,23 +607,34 @@ onBeforeUnmount(() => {
 }
 
 .pill-glider.is-mobile {
-  border-radius: 15px;
+  border-radius: 17px;
+}
+
+/* iOS 液态拟态玻璃拖动浮起态：通透高光放大折射 + 无延迟跟手 */
+.pill-glider.is-liquid-active {
+  border-radius: 18px;
+  box-shadow: 0 10px 26px var(--accent-shadow), inset 0 1.5px 1px rgba(255, 255, 255, 0.56);
+  filter: brightness(1.06);
+}
+
+.mobile-tabbar.is-dock-dragging {
+  overflow: visible;
 }
 
 .mobile-settings-dock {
   width: 54px;
   height: 54px;
   flex-shrink: 0;
-  border-radius: 20px;
+  border-radius: 22px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: var(--ink-2);
-  background: var(--glass-bg-strong);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--glass-border);
-  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.11), var(--glass-inset);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.72) 100%);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.95);
   transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.18s ease,
     color 0.18s ease;
 }

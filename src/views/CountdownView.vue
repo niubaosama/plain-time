@@ -1,19 +1,6 @@
 <template>
-  <div>
-    <header class="page-header">
-      <div class="page-title-group">
-        <h1 class="page-title">倒数日</h1>
-        <span class="page-subtitle">重要日子，一目了然</span>
-      </div>
-      <div class="header-actions">
-        <button class="primary-btn" type="button" @click="openCreate">
-          <Plus :size="16" :stroke-width="2.2" />
-          <span>新建</span>
-        </button>
-      </div>
-    </header>
-
-    <div v-if="items.length === 0" class="glass-card cd-empty-card stagger-in">
+  <div class="cd-page">
+    <div v-if="items.length === 0" class="glass-card cd-empty-card">
       <div class="cd-empty-icon" aria-hidden="true">
         <Hourglass :size="24" :stroke-width="1.8" />
       </div>
@@ -74,6 +61,20 @@
         </div>
       </article>
     </div>
+
+    <!-- 有倒数日时，右下角浮现与「今」同款的极简纯圆 + 悬浮钮，顶部零多余占行 -->
+    <Teleport to="body">
+      <button
+        v-if="items.length > 0 && !createOpen && !store.settingsOpen"
+        class="cd-add-fab"
+        type="button"
+        aria-label="新建倒数日"
+        title="新建倒数日"
+        @click="openCreate"
+      >
+        <Plus :size="22" :stroke-width="2.3" />
+      </button>
+    </Teleport>
 
     <!-- 全统一毛玻璃表单弹窗 -->
     <GlassModal v-model="createOpen" title="新建倒数日 / 纪念日">
@@ -196,6 +197,41 @@ function submitCreate() {
   display: grid;
   grid-template-columns: 1fr;
   gap: 12px;
+}
+
+.cd-add-fab {
+  position: fixed;
+  right: max(18px, calc((100vw - min(calc(100vw - 28px), 430px)) / 2 + 2px));
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 78px);
+  z-index: 35;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-grad);
+  border: none;
+  color: #ffffff;
+  box-shadow: 0 8px 22px var(--accent-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease;
+}
+
+.cd-add-fab:hover {
+  transform: translateY(-2px) scale(1.04);
+}
+
+.cd-add-fab:active {
+  transform: scale(0.92);
+}
+
+@media (min-width: 920px) {
+  .cd-add-fab {
+    right: 28px;
+    bottom: 34px;
+    width: 48px;
+    height: 48px;
+  }
 }
 
 .cd-empty-card {

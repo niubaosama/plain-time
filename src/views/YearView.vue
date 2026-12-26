@@ -2,10 +2,11 @@
   <div class="year-page">
     <header class="page-header">
       <div class="page-title-group">
-        <button class="year-pick-btn" type="button" aria-label="选择年份" @click="store.ymModalOpen = true">
-          <h1 class="page-title">{{ store.viewYear }} 年</h1>
+        <button class="cal-ym-btn" type="button" aria-label="选择年份" @click="openYmModal('year')">
+          <span class="cal-ym-text">{{ store.viewYear }}年</span>
+          <ChevronDown :size="18" :stroke-width="2" class="ym-chev" />
         </button>
-        <span class="page-subtitle">{{ yearInfo.ganZhiYear }} · 红色标示法定休假</span>
+        <span class="year-gz-pill">{{ yearInfo.ganZhiYear }}</span>
       </div>
       <div class="header-actions desktop-header-actions">
         <button class="icon-circle-btn" type="button" aria-label="上一年" @click="onShiftYear(-1, 'horizontal')">
@@ -91,9 +92,9 @@
  * 支持连休一体化渐变色带、鼠标滚轮与跟手拖拽、手机触摸滑动切换年份
  */
 import { computed, onBeforeUnmount, ref } from 'vue';
-import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import { dateToKey, getDayInfo, getMiniDayInfo, getYearHolidays } from '../lib/calendarEngine.js';
-import { jumpToCalendarDate, store, todayKey } from '../stores/appStore.js';
+import { jumpToCalendarDate, openYmModal, store, todayKey } from '../stores/appStore.js';
 
 const todayYear = Number(todayKey.split('-')[0]);
 const todayMonth = Number(todayKey.split('-')[1]);
@@ -350,15 +351,51 @@ function onMonthClick(month) {
 </script>
 
 <style scoped>
-.year-pick-btn {
+.cal-ym-btn {
   display: inline-flex;
   align-items: center;
-  text-align: left;
+  gap: 5px;
+  padding: 2px 8px 2px 0;
+  border-radius: 12px;
+  transition: background 0.16s ease;
+}
+
+.cal-ym-btn:hover {
+  background: var(--glass-bg-soft);
+}
+
+.cal-ym-text {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ym-chev {
+  color: var(--ink-3);
+}
+
+.year-gz-pill {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg-soft);
+  border: 1px solid var(--glass-border);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 @media (max-width: 919px) {
   .desktop-header-actions {
     display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .cal-ym-text {
+    font-size: 20px;
   }
 }
 

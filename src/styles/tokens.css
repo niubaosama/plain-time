@@ -58,7 +58,7 @@
 
 /* 全站可选字体映射（共 6 款：系统默认 + 5 款精选在线字体） */
 html[data-site-font='wenkai'] {
-  --font-site: 'LXGW WenKai', 'Kaiti SC', 'STKaiti', var(--font-sans);
+  --font-site: 'LXGW WenKai Screen', 'LXGW WenKai', 'Kaiti SC', 'STKaiti', var(--font-sans);
 }
 html[data-site-font='noto-sans'] {
   --font-site: 'Noto Sans SC', var(--font-sans);

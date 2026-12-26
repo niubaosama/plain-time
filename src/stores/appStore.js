@@ -16,24 +16,24 @@ import {
   toggleCountdownPin,
 } from '../lib/storage.js';
 
-// 按需懒加载的在线字体映射（5 款精选字体）
-const GOOGLE_FONT_FAMILIES = {
-  wenkai: 'LXGW+WenKai',
-  'noto-sans': 'Noto+Sans+SC:wght@400;500;600;700',
-  'noto-serif': 'Noto+Serif+SC:wght@400;500;600;700',
-  xiaowei: 'ZCOOL+XiaoWei',
-  maru: 'Zen+Maru+Gothic:wght@400;500;700',
+// 按需懒加载的在线字体映射（5 款精选字体：霞鹜文楷走 jsDelivr 屏幕分片版，解决 Google Fonts 404 不生效问题）
+const FONT_STYLESHEET_URLS = {
+  wenkai: 'https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/style.css',
+  'noto-sans': 'https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&display=swap',
+  'noto-serif': 'https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap',
+  xiaowei: 'https://fonts.googleapis.com/css2?family=ZCOOL+XiaoWei&display=swap',
+  maru: 'https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap',
 };
 const loadedFonts = new Set();
 let systemThemeBound = false;
 
 function ensureGoogleFont(fontKey) {
-  const family = GOOGLE_FONT_FAMILIES[fontKey];
-  if (!family || loadedFonts.has(fontKey) || typeof document === 'undefined') return;
+  const href = FONT_STYLESHEET_URLS[fontKey];
+  if (!href || loadedFonts.has(fontKey) || typeof document === 'undefined') return;
   loadedFonts.add(fontKey);
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = `https://fonts.googleapis.com/css2?family=${family}&display=swap`;
+  link.href = href;
   document.head.appendChild(link);
 }
 
@@ -52,6 +52,7 @@ export const store = reactive({
   selectedKey: todayKey,
   festivalTab: 'holidays', // 'holidays' | 'terms'
   ymModalOpen: false,
+  ymModalMode: 'ym', // 'ym'(选年月) | 'year'(纯选年)
   settingsOpen: false,
   prefs: initialPrefs,
   countdowns: loadCountdowns(),
@@ -106,6 +107,14 @@ export function showToast(message, type = 'info') {
   toastTimer = setTimeout(() => {
     store.toast.visible = false;
   }, 2400);
+}
+
+/**
+ * 打开年月 / 纯年份选择弹层
+ */
+export function openYmModal(mode = 'ym') {
+  store.ymModalMode = mode;
+  store.ymModalOpen = true;
 }
 
 /**

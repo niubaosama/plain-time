@@ -492,7 +492,7 @@ const palettes = [
 
 const fontOptions = [
   { id: 'system', name: '系统默认', sub: '清晰原生', previewFamily: 'var(--font-sans)' },
-  { id: 'wenkai', name: '霞鹜文楷', sub: '温润书卷', previewFamily: "'LXGW WenKai', 'Kaiti SC', serif" },
+  { id: 'wenkai', name: '霞鹜文楷', sub: '温润书卷', previewFamily: "'LXGW WenKai Screen', 'LXGW WenKai', 'Kaiti SC', serif" },
   { id: 'noto-sans', name: '思源黑体', sub: '现代均衡', previewFamily: "'Noto Sans SC', var(--font-sans)" },
   { id: 'noto-serif', name: '思源宋体', sub: '典雅衬线', previewFamily: "'Noto Serif SC', 'Songti SC', serif" },
   { id: 'xiaowei', name: '站酷小薇', sub: '清雅细衬', previewFamily: "'ZCOOL XiaoWei', 'Songti SC', serif" },
