@@ -9,8 +9,8 @@
         <span class="cal-ganzhi-pill">{{ midInfo.ganZhiYear }}</span>
       </div>
 
-      <!-- 全站统一三联毛玻璃按钮组 -->
-      <div class="header-actions">
+      <!-- 电脑端三联毛玻璃按钮组（手机端隐藏，改用滑动手势与右下角圆形「今」按钮替代） -->
+      <div class="header-actions desktop-header-actions">
         <button class="icon-circle-btn" type="button" aria-label="上个月" title="上个月" @click="stepMonth(-1)">
           <ChevronLeft :size="18" :stroke-width="2" />
         </button>
@@ -517,11 +517,14 @@ function onMouseUp(e) {
 
 function onTouchStart(e) {
   if (e.touches.length !== 1) return;
+  if (swipeDir.value === 'horizontal') {
+    e.stopPropagation();
+  }
   const t = e.touches[0];
   touchStart = { x: t.clientX, y: t.clientY, locked: false };
 }
 
-// 严格尊重设置中的左右/上下翻月方向（手机端与电脑端 100% 一致生效）
+// 严格尊重设置中的左右/上下翻月方向；上下翻月模式放行左右滑给外层切主菜单
 function onTouchMove(e) {
   if (!touchStart || e.touches.length !== 1) return;
   const t = e.touches[0];
@@ -530,11 +533,12 @@ function onTouchMove(e) {
   const useVertical = swipeDir.value === 'vertical';
   const primary = useVertical ? dy : dx;
   const secondary = useVertical ? dx : dy;
-  if (Math.abs(primary) > 14 && Math.abs(primary) > Math.abs(secondary) * 1.2) {
+  if (Math.abs(primary) > 12 && Math.abs(primary) > Math.abs(secondary) * 1.08) {
     touchStart.locked = true;
   }
-  if (touchStart.locked && e.cancelable) {
-    e.preventDefault();
+  if (touchStart.locked) {
+    e.stopPropagation();
+    if (e.cancelable) e.preventDefault();
   }
 }
 
@@ -546,8 +550,12 @@ function onTouchEnd(e) {
   const useVertical = swipeDir.value === 'vertical';
   const primary = useVertical ? dy : dx;
   const secondary = useVertical ? dx : dy;
-  if (touchStart.locked && Math.abs(primary) > 48 && Math.abs(primary) > Math.abs(secondary) * 1.2) {
-    suppressClickUntil = Date.now() + 360;
+  if (swipeDir.value === 'horizontal') {
+    e.stopPropagation();
+  }
+  if (touchStart.locked && Math.abs(primary) > 36 && Math.abs(primary) > Math.abs(secondary) * 1.08) {
+    e.stopPropagation();
+    suppressClickUntil = Date.now() + 300;
     stepMonth(primary < 0 ? 1 : -1);
   }
   touchStart = null;
@@ -1345,6 +1353,12 @@ function goNextHoliday() {
 
 .pulse-sub.is-rest {
   color: var(--rest);
+}
+
+@media (max-width: 919px) {
+  .desktop-header-actions {
+    display: none;
+  }
 }
 
 @media (max-width: 560px) {

@@ -114,6 +114,8 @@ export function showToast(message, type = 'info') {
 export function navigate(route) {
   if (store.route === route) return;
   store.route = route;
+  const vp = document.querySelector('.page-viewport');
+  if (vp) vp.scrollTop = 0;
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 

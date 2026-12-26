@@ -59,12 +59,13 @@
       </div>
     </header>
 
-    <!-- 主视口（手机/窄屏支持全局左右滑切换底部 5 个主菜单，同时兼容真机触摸与鼠标模拟） -->
+    <!-- 主视口（手机端原生独立滚动容器 + 原生 touch 左右滑切换 5 个主菜单，彻底避免安卓 pointercancel 吞手势） -->
     <main
       class="page-viewport"
-      @pointerdown="onNavPointerDown"
-      @pointerup="onNavPointerUp"
-      @pointercancel="navSwipeStart = null"
+      @touchstart.passive="onNavTouchStart"
+      @touchmove.passive="onNavTouchMove"
+      @touchend.passive="onNavTouchEnd"
+      @touchcancel.passive="navTouchStart = null"
     >
       <Transition :name="effectiveRouteTransition" mode="out-in">
         <component :is="activeComponent" :key="store.route" />
@@ -191,7 +192,7 @@ watch(
   { flush: 'sync' }
 );
 
-// 手机/窄屏全局左右滑切换底部 5 个主菜单（使用 Pointer Events 同时兼容真机触屏与浏览器模拟）
+// 手机/窄屏全局左右滑切换底部 5 个主菜单（使用原生 Touch Events，彻底解决安卓 WebView pointercancel 导致失效的问题）
 const swipeOverrideTransition = ref('');
 const effectiveRouteTransition = computed(() => {
   if (store.prefs.motion === 'reduced') return '';
@@ -202,27 +203,52 @@ const effectiveRouteTransition = computed(() => {
   }
   return `route-${style}`;
 });
-let navSwipeStart = null;
+let navTouchStart = null;
 
-function onNavPointerDown(e) {
-  if (window.innerWidth >= 920) return;
-  if (e.pointerType === 'mouse' && e.button !== 0) return;
-  if (store.settingsOpen || store.ymModalOpen) return;
-  const tag = e.target && e.target.tagName;
-  if (tag && ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
-  navSwipeStart = { x: e.clientX, y: e.clientY };
+function shouldIgnoreNavSwipe(target) {
+  if (!target || typeof target.closest !== 'function') return false;
+  if (target.closest('input, textarea, select, .h-scroller, [data-no-nav-swipe]')) return true;
+  return false;
 }
 
-function onNavPointerUp(e) {
-  if (!navSwipeStart || window.innerWidth >= 920) return;
-  const start = navSwipeStart;
-  navSwipeStart = null;
+function onNavTouchStart(e) {
+  if (window.innerWidth >= 920 || e.touches.length !== 1) return;
   if (store.settingsOpen || store.ymModalOpen) return;
+  if (shouldIgnoreNavSwipe(e.target)) return;
+  const t = e.touches[0];
+  navTouchStart = { x: t.clientX, y: t.clientY, lastX: t.clientX, lastY: t.clientY, invalid: false };
+}
 
-  const dx = e.clientX - start.x;
-  const dy = e.clientY - start.y;
-  // 水平主导滑动 >= 58px 时切换相邻主菜单
-  if (Math.abs(dx) >= 58 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+function onNavTouchMove(e) {
+  if (!navTouchStart || e.touches.length !== 1) return;
+  const t = e.touches[0];
+  navTouchStart.lastX = t.clientX;
+  navTouchStart.lastY = t.clientY;
+  const dx = Math.abs(t.clientX - navTouchStart.x);
+  const dy = Math.abs(t.clientY - navTouchStart.y);
+  // 若明显在纵向滚动内容，标记为无效横向切页，防止斜滑误触
+  if (dy > 24 && dy > dx * 1.15) {
+    navTouchStart.invalid = true;
+  }
+}
+
+function onNavTouchEnd(e) {
+  if (!navTouchStart || window.innerWidth >= 920) {
+    navTouchStart = null;
+    return;
+  }
+  const start = navTouchStart;
+  navTouchStart = null;
+  if (start.invalid || store.settingsOpen || store.ymModalOpen) return;
+
+  const t = e.changedTouches && e.changedTouches[0];
+  const endX = t ? t.clientX : start.lastX;
+  const endY = t ? t.clientY : start.lastY;
+  const dx = endX - start.x;
+  const dy = endY - start.y;
+
+  // 水平主导滑动 >= 48px 即顺滑切换相邻主菜单
+  if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
     const curIdx = navItems.findIndex((n) => n.id === store.route);
     if (curIdx < 0) return;
     const nextIdx = dx < 0 ? curIdx + 1 : curIdx - 1;
@@ -231,7 +257,7 @@ function onNavPointerUp(e) {
       navigate(navItems[nextIdx].id);
       setTimeout(() => {
         swipeOverrideTransition.value = '';
-      }, 280);
+      }, 240);
     }
   }
 }
@@ -335,20 +361,28 @@ onBeforeUnmount(() => {
 .app-shell {
   position: relative;
   z-index: 1;
-  min-height: 100dvh;
+  height: 100%;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .desktop-topbar {
   display: none;
 }
 
+/* 手机端原生独立滚动视口：彻底隔离底部固定菜单栏，杜绝页面滚动与安卓拉伸拖扯底栏 */
 .page-viewport {
   flex: 1;
+  min-height: 0;
   width: 100%;
   max-width: 560px;
   margin: 0 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: none;
+  -webkit-overflow-scrolling: touch;
   padding: max(14px, env(safe-area-inset-top)) 14px calc(94px + env(safe-area-inset-bottom));
 }
 
@@ -449,11 +483,11 @@ onBeforeUnmount(() => {
   align-items: center;
   padding: 4px;
   background: var(--glass-bg-strong);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--glass-border);
   border-radius: 20px;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12), var(--glass-inset);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.11), var(--glass-inset);
   overflow: hidden;
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
@@ -488,10 +522,10 @@ onBeforeUnmount(() => {
   justify-content: center;
   color: var(--ink-2);
   background: var(--glass-bg-strong);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--glass-border);
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12), var(--glass-inset);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.11), var(--glass-inset);
   transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.18s ease,
     color 0.18s ease;
 }
@@ -534,6 +568,12 @@ onBeforeUnmount(() => {
 
 /* 电脑宽屏：顶部悬浮 4-Tab 一体导航 + 右上角独立按钮 */
 @media (min-width: 920px) {
+  .app-shell {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
   .mobile-dock-wrap {
     display: none;
   }
@@ -660,6 +700,7 @@ onBeforeUnmount(() => {
 
   .page-viewport {
     max-width: 1180px;
+    overflow: visible;
     padding: 24px 24px 44px;
   }
 }

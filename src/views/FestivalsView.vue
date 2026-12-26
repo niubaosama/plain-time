@@ -3,9 +3,11 @@
     <header class="page-header">
       <div class="page-title-group">
         <h1 class="page-title">假期与节气</h1>
-        <span class="page-subtitle">{{ store.viewYear }} 年</span>
+        <button class="fest-year-btn" type="button" aria-label="选择年份" @click="store.ymModalOpen = true">
+          {{ store.viewYear }} 年
+        </button>
       </div>
-      <div class="header-actions">
+      <div class="header-actions desktop-header-actions">
         <button class="icon-circle-btn" type="button" aria-label="上一年" @click="store.viewYear = Math.max(1950, store.viewYear - 1)">
           <ChevronLeft :size="18" :stroke-width="2" />
         </button>
@@ -60,7 +62,7 @@
           v-for="h in visibleHolidays"
           :key="h.name + h.startKey"
           type="button"
-          class="glass-card holiday-card stagger-in"
+          class="glass-card holiday-card"
           :class="[`h-tone-${h.tone}`, { 'is-past-card': h.isPast, 'is-ongoing-card': h.isOngoing }]"
           @click="jumpToCalendarDate(h.startKey)"
         >
@@ -99,7 +101,7 @@
           v-for="t in visibleTerms"
           :key="t.dateKey"
           type="button"
-          class="glass-card term-card stagger-in"
+          class="glass-card term-card"
           :class="[`season-${t.seasonKey}`, { 'is-current': t.isCurrent, 'is-past-card': t.isPast }]"
           @click="jumpToCalendarDate(t.dateKey)"
         >
@@ -215,6 +217,22 @@ const visibleTerms = computed(() => {
 </script>
 
 <style scoped>
+.fest-year-btn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--glass-bg-soft);
+  border: 1px solid var(--glass-border-subtle);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+@media (max-width: 919px) {
+  .desktop-header-actions {
+    display: none;
+  }
+}
+
 .fest-bar {
   display: flex;
   align-items: center;

@@ -2,10 +2,12 @@
   <div class="year-page">
     <header class="page-header">
       <div class="page-title-group">
-        <h1 class="page-title">{{ store.viewYear }} 年</h1>
+        <button class="year-pick-btn" type="button" aria-label="选择年份" @click="store.ymModalOpen = true">
+          <h1 class="page-title">{{ store.viewYear }} 年</h1>
+        </button>
         <span class="page-subtitle">{{ yearInfo.ganZhiYear }} · 红色标示法定休假</span>
       </div>
-      <div class="header-actions">
+      <div class="header-actions desktop-header-actions">
         <button class="icon-circle-btn" type="button" aria-label="上一年" @click="onShiftYear(-1, 'horizontal')">
           <ChevronLeft :size="18" :stroke-width="2" />
         </button>
@@ -90,7 +92,7 @@
  */
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
-import { dateToKey, getDayInfo, getYearHolidays } from '../lib/calendarEngine.js';
+import { dateToKey, getDayInfo, getMiniDayInfo, getYearHolidays } from '../lib/calendarEngine.js';
 import { jumpToCalendarDate, store, todayKey } from '../stores/appStore.js';
 
 const todayYear = Number(todayKey.split('-')[0]);
@@ -278,7 +280,7 @@ const months = computed(() => {
 
     const rawDays = [];
     for (let d = 1; d <= totalDays; d++) {
-      rawDays.push(getDayInfo(year, month, d));
+      rawDays.push(getMiniDayInfo(year, month, d));
     }
 
     // 按同一星期行识别连续法定休假日段，赋予共享一体化色差渐变
@@ -348,6 +350,18 @@ function onMonthClick(month) {
 </script>
 
 <style scoped>
+.year-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  text-align: left;
+}
+
+@media (max-width: 919px) {
+  .desktop-header-actions {
+    display: none;
+  }
+}
+
 .year-viewport {
   overflow: hidden;
   padding: 8px 6px 14px;

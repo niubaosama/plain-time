@@ -664,7 +664,7 @@ html[data-theme='dark'] .sd-backdrop {
   background: rgba(0, 0, 0, 0.38);
 }
 
-/* 手机端：从左往右弹出的侧边浮页（右侧留出空间方便连点右下角设置按钮关闭） */
+/* 手机端：从左往右弹出的侧边浮页（关闭重型 blur 确保安卓真机 60fps 丝滑无掉帧） */
 .sd-panel {
   position: relative;
   z-index: 1;
@@ -673,13 +673,20 @@ html[data-theme='dark'] .sd-backdrop {
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: var(--glass-bg-strong);
-  backdrop-filter: blur(32px) saturate(190%);
-  -webkit-backdrop-filter: blur(32px) saturate(190%);
+  background: var(--bg-base);
   border-right: 1px solid var(--glass-border);
   border-radius: 0 24px 24px 0;
   padding: max(18px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
-  box-shadow: 16px 0 48px rgba(15, 23, 42, 0.16), var(--glass-inset);
+  box-shadow: 16px 0 40px rgba(15, 23, 42, 0.16);
+  will-change: transform;
+}
+
+@media (min-width: 920px) {
+  .sd-panel {
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+  }
 }
 
 .sd-side-handle {
