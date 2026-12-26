@@ -1,0 +1,16 @@
+{
+  "appId": "com.sushi.calendar",
+  "appName": "素时",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#eef3fb",
+    "allowMixedContent": true
+  },
+  "plugins": {
+    "StatusBar": {
+      "overlaysWebView": false,
+      "style": "LIGHT",
+      "backgroundColor": "#eef3fb"
+    }
+  }
+}

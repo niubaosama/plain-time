@@ -1,0 +1,28 @@
+{
+  "name": "sushi-calendar",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Vue 3 + 轻透微渐变毛玻璃风格中国日历（月历、年历、法定节假日与节气、倒数日、外观定制）",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "cap:sync": "npm run build && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/status-bar": "^7.0.6",
+    "chinese-days": "^1.4.2",
+    "lucide-vue-next": "^1.0.0",
+    "lunar-javascript": "^1.7.7",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "vite": "^6.2.0"
+  }
+}

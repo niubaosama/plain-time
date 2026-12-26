@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-palette="aurora">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#eef3fb" id="meta-theme-color" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="素时" />
+    <title>素时</title>
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <!-- 首帧防闪烁（FOUC）脚本：在 JS 加载前先锁定底色与主题属性 -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        background: #eef3fb;
+      }
+      html[data-theme='dark'],
+      html[data-theme='dark'] body {
+        background: #0a0d16;
+      }
+    </style>
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('sushi_cal_prefs_v2');
+          if (raw) {
+            var p = JSON.parse(raw);
+            var dark =
+              p.theme === 'dark' ||
+              (p.theme === 'auto' &&
+                window.matchMedia &&
+                window.matchMedia('(prefers-color-scheme: dark)').matches);
+            document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+            if (p.palette) document.documentElement.dataset.palette = p.palette;
+            if (p.siteFont) document.documentElement.dataset.siteFont = p.siteFont;
+            if (p.textSize) document.documentElement.dataset.textSize = p.textSize;
+            if (p.motion) document.documentElement.dataset.motion = p.motion;
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

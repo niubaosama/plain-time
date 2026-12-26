@@ -1,0 +1,193 @@
+/* ==========================================================================
+   四套高辨识度精致主题配色系统（浅色 / 深色全量联动）
+   1. aurora   晴空蓝紫（冰蓝薰衣草）
+   2. mint     青翠森氧（玉青薄荷绿）
+   3. peach    落日琥珀（暖阳珊瑚橘）
+   4. graphite 曜石鎏金（暖灰炭黑 / 深色鎏金）
+   ========================================================================== */
+
+:root {
+  --bg-base: #eaf0ff;
+  --glass-bg: rgba(255, 255, 255, 0.66);
+  --glass-bg-strong: rgba(255, 255, 255, 0.88);
+  --glass-bg-soft: rgba(255, 255, 255, 0.46);
+  --glass-border: rgba(255, 255, 255, 0.62);
+  --glass-border-subtle: rgba(15, 23, 42, 0.065);
+  --glass-inset: inset 0 1px 0 0 rgba(255, 255, 255, 0.52);
+  --glass-shadow: 0 12px 36px rgba(35, 51, 110, 0.075), 0 1px 3px rgba(15, 23, 42, 0.03),
+    var(--glass-inset);
+  --glass-blur: blur(26px) saturate(180%);
+
+  --ink: #111625;
+  --ink-2: #4b556b;
+  --ink-3: #838ea6;
+  --ink-faint: #c4ccdc;
+
+  /* 语义色：法定休假、补班、节气 */
+  --rest: #f43f5e;
+  --rest-soft: rgba(244, 63, 94, 0.14);
+  --rest-band: rgba(244, 63, 94, 0.072);
+  --rest-band-hover: rgba(244, 63, 94, 0.135);
+  --rest-grad-start: rgba(244, 63, 94, 0.22);
+  --rest-grad-end: rgba(251, 113, 133, 0.08);
+  --work: #64748b;
+  --work-soft: rgba(100, 116, 139, 0.13);
+  --work-band: rgba(100, 116, 139, 0.08);
+  --work-band-hover: rgba(100, 116, 139, 0.14);
+  --term: #0d9488;
+  --term-soft: rgba(13, 148, 136, 0.12);
+
+  /* 主题 1：晴空蓝紫 */
+  --accent: #4f46e5;
+  --accent-2: #7c3aed;
+  --accent-grad: linear-gradient(135deg, #4f46e5 0%, #8b5cf6 100%);
+  --accent-soft: rgba(79, 70, 229, 0.12);
+  --accent-shadow: rgba(79, 70, 229, 0.34);
+  --orb-1: rgba(99, 138, 255, 0.56);
+  --orb-2: rgba(182, 132, 255, 0.48);
+  --orb-3: rgba(103, 218, 255, 0.36);
+
+  --font-sans: 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei UI', -apple-system,
+    BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-site: var(--font-sans);
+  --radius-xl: 24px;
+  --radius-lg: 18px;
+  --radius-md: 14px;
+  --radius-pill: 999px;
+}
+
+/* 全站可选字体映射（共 6 款：系统默认 + 5 款精选在线字体） */
+html[data-site-font='wenkai'] {
+  --font-site: 'LXGW WenKai', 'Kaiti SC', 'STKaiti', var(--font-sans);
+}
+html[data-site-font='noto-sans'] {
+  --font-site: 'Noto Sans SC', var(--font-sans);
+}
+html[data-site-font='noto-serif'] {
+  --font-site: 'Noto Serif SC', 'Songti SC', 'STSong', serif;
+}
+html[data-site-font='xiaowei'] {
+  --font-site: 'ZCOOL XiaoWei', 'Songti SC', 'STSong', serif;
+}
+html[data-site-font='maru'] {
+  --font-site: 'Zen Maru Gothic', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+}
+
+/* 主题 2：青翠森氧 */
+html[data-palette='mint'] {
+  --bg-base: #e3f6ef;
+  --glass-bg: rgba(252, 255, 254, 0.68);
+  --accent: #059669;
+  --accent-2: #0ea5e9;
+  --accent-grad: linear-gradient(135deg, #059669 0%, #0d9488 55%, #0ea5e9 100%);
+  --accent-soft: rgba(5, 150, 105, 0.13);
+  --accent-shadow: rgba(5, 150, 105, 0.32);
+  --orb-1: rgba(52, 211, 153, 0.52);
+  --orb-2: rgba(56, 189, 248, 0.42);
+  --orb-3: rgba(134, 239, 172, 0.44);
+}
+
+/* 主题 3：落日琥珀 */
+html[data-palette='peach'] {
+  --bg-base: #fff0e8;
+  --glass-bg: rgba(255, 253, 251, 0.7);
+  --accent: #ea580c;
+  --accent-2: #f43f5e;
+  --accent-grad: linear-gradient(135deg, #f43f5e 0%, #f97316 100%);
+  --accent-soft: rgba(234, 88, 12, 0.13);
+  --accent-shadow: rgba(234, 88, 12, 0.34);
+  --orb-1: rgba(251, 146, 60, 0.48);
+  --orb-2: rgba(251, 113, 133, 0.46);
+  --orb-3: rgba(253, 224, 71, 0.36);
+}
+
+/* 主题 4：曜石鎏金（浅色：高级暖灰炭黑；深色：黑金质感） */
+html[data-palette='graphite'] {
+  --bg-base: #f2f1ed;
+  --glass-bg: rgba(255, 255, 253, 0.74);
+  --accent: #18181b;
+  --accent-2: #52525b;
+  --accent-grad: linear-gradient(135deg, #18181b 0%, #3f3f46 100%);
+  --accent-soft: rgba(24, 24, 27, 0.1);
+  --accent-shadow: rgba(24, 24, 27, 0.28);
+  --orb-1: rgba(214, 196, 165, 0.46);
+  --orb-2: rgba(161, 161, 170, 0.36);
+  --orb-3: rgba(231, 219, 198, 0.44);
+}
+
+/* ==================== 深色模式（4 套独立深邃氛围） ==================== */
+html[data-theme='dark'] {
+  --bg-base: #080b16;
+  --glass-bg: rgba(20, 25, 40, 0.66);
+  --glass-bg-strong: rgba(26, 32, 50, 0.88);
+  --glass-bg-soft: rgba(30, 38, 58, 0.5);
+  --glass-border: rgba(255, 255, 255, 0.09);
+  --glass-border-subtle: rgba(255, 255, 255, 0.065);
+  --glass-inset: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+  --glass-shadow: 0 16px 44px rgba(0, 0, 0, 0.5), var(--glass-inset);
+
+  --ink: #f1f5f9;
+  --ink-2: #9ca7be;
+  --ink-3: #687490;
+  --ink-faint: #334155;
+
+  --rest: #fb7185;
+  --rest-soft: rgba(251, 113, 133, 0.18);
+  --rest-band: rgba(251, 113, 133, 0.12);
+  --rest-band-hover: rgba(251, 113, 133, 0.2);
+  --rest-grad-start: rgba(251, 113, 133, 0.3);
+  --rest-grad-end: rgba(244, 63, 94, 0.12);
+  --work: #cbd5e1;
+  --work-soft: rgba(148, 163, 184, 0.18);
+  --work-band: rgba(148, 163, 184, 0.11);
+  --work-band-hover: rgba(148, 163, 184, 0.18);
+  --term: #2dd4bf;
+  --term-soft: rgba(45, 212, 191, 0.16);
+
+  --accent: #6366f1;
+  --accent-grad: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  --accent-soft: rgba(99, 102, 241, 0.2);
+  --accent-shadow: rgba(99, 102, 241, 0.4);
+  --orb-1: rgba(79, 70, 229, 0.38);
+  --orb-2: rgba(139, 92, 246, 0.32);
+  --orb-3: rgba(14, 165, 233, 0.22);
+}
+
+html[data-theme='dark'][data-palette='mint'] {
+  --bg-base: #061311;
+  --glass-bg: rgba(14, 30, 28, 0.68);
+  --glass-bg-strong: rgba(19, 40, 37, 0.88);
+  --accent: #10b981;
+  --accent-grad: linear-gradient(135deg, #10b981 0%, #06b6d4 100%);
+  --accent-soft: rgba(16, 185, 129, 0.2);
+  --accent-shadow: rgba(16, 185, 129, 0.38);
+  --orb-1: rgba(16, 185, 129, 0.34);
+  --orb-2: rgba(6, 182, 212, 0.28);
+  --orb-3: rgba(20, 184, 166, 0.22);
+}
+
+html[data-theme='dark'][data-palette='peach'] {
+  --bg-base: #160b0a;
+  --glass-bg: rgba(35, 20, 19, 0.68);
+  --glass-bg-strong: rgba(46, 26, 24, 0.88);
+  --accent: #fb923c;
+  --accent-grad: linear-gradient(135deg, #f43f5e 0%, #fb923c 100%);
+  --accent-soft: rgba(251, 146, 60, 0.2);
+  --accent-shadow: rgba(244, 63, 94, 0.38);
+  --orb-1: rgba(244, 63, 94, 0.32);
+  --orb-2: rgba(249, 115, 22, 0.28);
+  --orb-3: rgba(251, 191, 36, 0.16);
+}
+
+html[data-theme='dark'][data-palette='graphite'] {
+  --bg-base: #0c0c0e;
+  --glass-bg: rgba(24, 24, 27, 0.72);
+  --glass-bg-strong: rgba(34, 34, 38, 0.9);
+  --accent: #f59e0b;
+  --accent-grad: linear-gradient(135deg, #d97706 0%, #f59e0b 100%);
+  --accent-soft: rgba(245, 158, 11, 0.18);
+  --accent-shadow: rgba(245, 158, 11, 0.36);
+  --orb-1: rgba(217, 119, 6, 0.24);
+  --orb-2: rgba(113, 113, 122, 0.26);
+  --orb-3: rgba(245, 158, 11, 0.14);
+}

@@ -1,0 +1,20 @@
+# 依赖与构建产物
+node_modules/
+dist/
+*.local
+
+# 系统与编辑器缓存
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.iml
+
+# Android 本地编译缓存（保留工程骨架供 GitHub Actions 云端编译）
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/public/
+android/capacitor-cordova-android-plugins/
