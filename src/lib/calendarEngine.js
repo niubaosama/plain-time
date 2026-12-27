@@ -324,12 +324,21 @@ export function getDayInfo(year, month, day) {
   const ganZhiMonth = `${lunar.getMonthInGanZhi()}月`;
   const ganZhiDay = `${lunar.getDayInGanZhi()}日`;
   const xingZuo = `${solar.getXingZuo()}座`;
-  // 传统黄历详情（宜忌、冲煞、纳音五行、值神）
-  const dayYi = (typeof lunar.getDayYi === 'function' ? lunar.getDayYi() : []).slice(0, 6);
-  const dayJi = (typeof lunar.getDayJi === 'function' ? lunar.getDayJi() : []).slice(0, 5);
-  const dayChong = typeof lunar.getDayChongDesc === 'function' ? `冲${lunar.getDayChongDesc()}` : '';
-  const dayNaYin = typeof lunar.getDayNaYin === 'function' ? lunar.getDayNaYin() : '';
-  const dayTianShen = typeof lunar.getDayTianShen === 'function' ? lunar.getDayTianShen() : '';
+
+  // 传统黄历详情改为按需懒加载：冷启动渲染 90 天日历格时 0 黄历计算，大幅缩短安卓 WebView 首屏加载耗时
+  let almanacCache = null;
+  const getAlmanac = () => {
+    if (!almanacCache) {
+      almanacCache = {
+        dayYi: (typeof lunar.getDayYi === 'function' ? lunar.getDayYi() : []).slice(0, 6),
+        dayJi: (typeof lunar.getDayJi === 'function' ? lunar.getDayJi() : []).slice(0, 5),
+        dayChong: typeof lunar.getDayChongDesc === 'function' ? `冲${lunar.getDayChongDesc()}` : '',
+        dayNaYin: typeof lunar.getDayNaYin === 'function' ? lunar.getDayNaYin() : '',
+        dayTianShen: typeof lunar.getDayTianShen === 'function' ? lunar.getDayTianShen() : '',
+      };
+    }
+    return almanacCache;
+  };
 
   const info = {
     dateKey,
@@ -349,11 +358,11 @@ export function getDayInfo(year, month, day) {
     ganZhiYear,
     ganZhiFull: `${ganZhiYear} ${ganZhiMonth} ${ganZhiDay}`,
     xingZuo,
-    dayYi,
-    dayJi,
-    dayChong,
-    dayNaYin,
-    dayTianShen,
+    get dayYi() { return getAlmanac().dayYi; },
+    get dayJi() { return getAlmanac().dayJi; },
+    get dayChong() { return getAlmanac().dayChong; },
+    get dayNaYin() { return getAlmanac().dayNaYin; },
+    get dayTianShen() { return getAlmanac().dayTianShen; },
     subLabel,
     subType,
   };

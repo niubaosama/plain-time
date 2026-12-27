@@ -4,9 +4,7 @@
       <div class="page-title-group">
         <button class="cal-ym-btn" type="button" aria-label="选择年份" @click="openYmModal('year')">
           <span class="cal-ym-text">{{ store.viewYear }}年</span>
-          <ChevronDown :size="18" :stroke-width="2" class="ym-chev" />
         </button>
-        <span class="year-gz-pill">{{ yearInfo.ganZhiYear }}</span>
       </div>
       <div class="header-actions desktop-header-actions">
         <button class="icon-circle-btn" type="button" aria-label="上一年" @click="onShiftYear(-1, 'horizontal')">

@@ -43,7 +43,7 @@ const todayDate = parseDateKey(todayKey);
 let toastTimer = null;
 
 const initialPrefs = loadPrefs();
-const VALID_ROUTES = new Set(['calendar', 'year', 'festivals', 'time']);
+const VALID_ROUTES = new Set(['calendar', 'year', 'festivals', 'time', 'tools']);
 const resolvedInitRoute =
   initialPrefs.defaultRoute === 'countdown'
     ? 'time'
@@ -69,6 +69,27 @@ export const store = reactive({
     type: 'info', // 'info' | 'success' | 'error'
   },
 });
+
+const LAST_SYS_THEME_KEY = 'sushi_cal_last_sys_theme';
+
+/**
+ * 启动时检测系统深浅色变化：若系统外观相较上次打开发生了切换，自动同步跟随系统，避免浅/深错位
+ */
+function syncSystemThemeOnLaunch() {
+  if (typeof window === 'undefined' || !window.matchMedia) return;
+  const sysTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  try {
+    const lastSys = localStorage.getItem(LAST_SYS_THEME_KEY);
+    if (lastSys && lastSys !== sysTheme && store.prefs.theme !== 'auto') {
+      store.prefs = savePrefs({ theme: sysTheme });
+    }
+    localStorage.setItem(LAST_SYS_THEME_KEY, sysTheme);
+  } catch {
+    // 忽略存储异常
+  }
+}
+
+syncSystemThemeOnLaunch();
 
 /**
  * 同步浅/深主题、4 套色系、字体、字号、动效与聚光设置到 HTML 根节点

@@ -504,6 +504,7 @@ const routeOptions = [
   { id: 'year', label: '年历' },
   { id: 'festivals', label: '假期' },
   { id: 'time', label: '时光' },
+  { id: 'tools', label: '工具' },
 ];
 
 // 手机端左侧边抽屉任意跟手左拉手势（仅在拉到靠近最左侧边 >= 62% 宽度时才收起，否则平滑弹回）

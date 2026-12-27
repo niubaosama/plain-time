@@ -4,7 +4,6 @@
       <div class="page-title-group">
         <button class="cal-ym-btn" type="button" aria-label="选择年份" @click="openYmModal('year')">
           <span class="cal-ym-text">{{ store.viewYear }}年</span>
-          <ChevronDown :size="18" :stroke-width="2" class="ym-chev" />
         </button>
       </div>
       <div class="header-actions desktop-header-actions">

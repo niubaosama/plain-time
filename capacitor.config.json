@@ -1,6 +1,6 @@
 {
   "appId": "com.sushi.calendar",
-  "appName": "素时",
+  "appName": "日历",
   "webDir": "dist",
   "android": {
     "backgroundColor": "#eef3fb",

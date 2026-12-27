@@ -44,6 +44,7 @@
             <div class="cd-ops">
               <button
                 class="cd-icon-btn"
+                :class="{ 'is-pinned-btn': item.pinned }"
                 type="button"
                 :title="item.pinned ? '取消置顶' : '置顶高亮'"
                 aria-label="置顶"
@@ -176,7 +177,7 @@
 
       <div
         ref="holidayScrollerRef"
-        class="h-scroller is-tickets"
+        class="h-scroller is-terms"
         :class="{ 'is-dragging': holidayDrag.active }"
         @mousedown="(e) => startInertiaDrag(e, holidayScrollerRef, holidayDrag)"
         @wheel="(e) => onHorizontalWheel(e, holidayScrollerRef, holidayDrag)"
@@ -186,99 +187,15 @@
           :key="stop.name + stop.startKey"
           :data-focus="stop.state === 'next' || stop.state === 'now' ? 'true' : undefined"
           type="button"
-          class="ticket-card"
-          :class="[`tk-${stop.tone}`, `is-${stop.state}`]"
+          class="ts-chip is-holiday-chip"
+          :class="{
+            'is-past': stop.state === 'done',
+            'is-current': stop.state === 'next' || stop.state === 'now',
+          }"
           @click="onScrollItemClick(holidayDrag, stop.startKey)"
         >
-          <div class="tk-card-top">
-            <span class="tk-card-name">{{ stop.name }}</span>
-            <span class="tk-days-badge">休{{ stop.restCount }}天</span>
-          </div>
-          <div class="tk-perf-line" aria-hidden="true"></div>
-          <div class="tk-card-foot">
-            <span class="tk-card-date">{{ stop.rangeText }}</span>
-            <span v-if="stop.countdownLabel" class="tk-card-cd">{{ stop.countdownLabel }}</span>
-          </div>
-        </button>
-      </div>
-    </section>
-
-    <!-- 5. 极简重构：日期推算（去冗余文字，通透 3 列细分隔数据条） -->
-    <section class="glass-card calc-card">
-      <div class="calc-head">
-        <h2 class="sec-card-title">日期推算</h2>
-        <GlassSegmented
-          v-model="calcMode"
-          :options="[
-            { label: '算间隔', value: 'diff' },
-            { label: '推日期', value: 'offset' },
-          ]"
-        />
-      </div>
-
-      <div v-if="calcMode === 'diff'" class="calc-body">
-        <GlassRangePicker v-model:start-key="diffStartKey" v-model:end-key="diffEndKey" />
-
-        <div class="calc-trio-bar">
-          <div class="calc-trio-col">
-            <strong class="ct-num is-accent">{{ diffResult.totalDiff }}</strong>
-            <span class="ct-lbl">相隔天</span>
-          </div>
-          <span class="ct-div" aria-hidden="true"></span>
-          <div class="calc-trio-col">
-            <strong class="ct-num">{{ diffResult.workDays }}</strong>
-            <span class="ct-lbl">工作日</span>
-          </div>
-          <span class="ct-div" aria-hidden="true"></span>
-          <div class="calc-trio-col">
-            <strong class="ct-num is-rest">{{ diffResult.restDays }}</strong>
-            <span class="ct-lbl">休息日</span>
-          </div>
-        </div>
-      </div>
-
-      <div v-else class="calc-body">
-        <div class="calc-offset-grid">
-          <GlassDatePicker v-model="offsetBaseKey" />
-          <div class="offset-ctrl-row">
-            <GlassSegmented
-              v-model="offsetDir"
-              :options="[
-                { label: '往后', value: 1 },
-                { label: '往前', value: -1 },
-              ]"
-            />
-            <input
-              v-model.number="offsetDays"
-              class="glass-num-input"
-              type="number"
-              min="0"
-              max="36500"
-              aria-label="天数"
-            />
-            <span class="offset-unit">天</span>
-          </div>
-        </div>
-
-        <div class="quick-days-row">
-          <button
-            v-for="opt in quickDayOptions"
-            :key="opt.days"
-            type="button"
-            class="quick-day-pill"
-            :class="{ 'is-active': offsetDays === opt.days }"
-            @click="offsetDays = opt.days"
-          >
-            {{ opt.label }}
-          </button>
-        </div>
-
-        <button class="offset-result-banner" type="button" @click="jumpToCalendarDate(offsetResult.targetKey)">
-          <div class="orb-left">
-            <span class="orb-date">{{ offsetResult.dateText }}</span>
-            <span class="orb-meta">{{ offsetResult.info.weekdayCn }} · {{ offsetResult.info.lunarFullText }}</span>
-          </div>
-          <ChevronRight :size="16" :stroke-width="2" class="orb-arrow" />
+          <span class="ts-name">{{ stop.name }}</span>
+          <span class="ts-date">休{{ stop.restCount }}天 · {{ stop.shortStart }}</span>
         </button>
       </div>
     </section>
@@ -651,10 +568,12 @@ const holidayTrack = computed(() => {
       h.startKey === h.endKey
         ? formatShortMd(h.startKey)
         : `${formatShortMd(h.startKey)}-${formatShortMd(h.endKey)}`;
+    const [, sm, sd] = h.startKey.split('-').map(Number);
     return {
       ...h,
       tone: HOLIDAY_TONES[h.name] || 'sky',
       rangeText,
+      shortStart: `${sm}/${sd}`,
       countdownLabel,
       state,
     };
@@ -709,7 +628,7 @@ const offsetResult = computed(() => {
 .time-page {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
 /* ==================== 顶部整合倒数日区块（大气独立毛玻璃卡片，与原倒数日页同规格正常字号） ==================== */
@@ -762,7 +681,13 @@ const offsetResult = computed(() => {
 }
 
 .cd-card.is-pinned {
-  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--accent) 16%, var(--glass-bg-strong)) 0%,
+    color-mix(in srgb, var(--accent) 8%, var(--glass-bg-strong)) 100%
+  );
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 .cd-left {
@@ -856,6 +781,13 @@ const offsetResult = computed(() => {
   color: var(--ink);
 }
 
+.cd-icon-btn.is-pinned-btn {
+  background: var(--accent-grad);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 4px 10px var(--accent-shadow);
+}
+
 .cd-form {
   display: flex;
   flex-direction: column;
@@ -890,10 +822,10 @@ const offsetResult = computed(() => {
 }
 
 .today-hero {
-  padding: 20px 22px;
+  padding: 15px 17px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
 .th-top {
@@ -1041,14 +973,14 @@ const offsetResult = computed(() => {
 .metrics-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
+  gap: 10px;
 }
 
 .metric-card {
-  padding: 15px 16px;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .metric-card:hover {
@@ -1078,10 +1010,10 @@ const offsetResult = computed(() => {
 /* ==================== 双阻尼横向卷轴（无两侧模糊 mask-image，边缘锐利清晰） ==================== */
 .scroll-track-card,
 .calc-card {
-  padding: 18px 20px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 10px;
 }
 
 .tk-head {
@@ -1222,6 +1154,11 @@ html[data-theme='dark'] .ts-chip.s-winter { --s-fg: #8eabdc; }
   font-size: 10.5px;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
+}
+
+.ts-chip.is-holiday-chip {
+  flex: 0 0 88px;
+  padding: 9px 8px;
 }
 
 .ts-chip.is-current .ts-date {

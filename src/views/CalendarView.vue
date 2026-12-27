@@ -4,9 +4,7 @@
       <div class="page-title-group">
         <button class="cal-ym-btn" type="button" aria-label="选择年月" @click="openYmModal('ym')">
           <span class="cal-ym-text">{{ store.viewYear }}年{{ store.viewMonth }}月</span>
-          <ChevronDown :size="18" :stroke-width="2" class="ym-chev" />
         </button>
-        <span class="cal-ganzhi-pill">{{ midInfo.ganZhiYear }}</span>
       </div>
 
       <!-- 顶部右侧：手机与电脑均保留一键切换「上下/左右」翻页模式钮，电脑端旁列 < 今天 > -->
@@ -251,6 +249,31 @@
               距 {{ termProgress.next.name }} {{ termProgress.daysToNext }} 天
             </span>
           </div>
+        </div>
+
+        <!-- 有倒数日时直接醒目展示在日历页下方（点击直达目标日期） -->
+        <div v-if="upcomingCountdowns.length > 0" class="cal-cd-stack">
+          <button
+            v-for="cd in upcomingCountdowns"
+            :key="cd.id"
+            type="button"
+            class="glass-card cal-cd-card"
+            :class="{ 'is-pinned': cd.pinned }"
+            @click="selectDate(cd.targetKey)"
+          >
+            <div class="ccd-left">
+              <div class="ccd-top">
+                <span class="ccd-title">{{ cd.title }}</span>
+                <span class="ccd-tag">{{ cd.category || '重要' }}</span>
+              </div>
+              <span class="ccd-date">{{ cd.targetKey }}</span>
+            </div>
+            <div class="ccd-right">
+              <span class="ccd-unit">{{ cd.days === 0 ? '就是今天' : '还有' }}</span>
+              <strong v-if="cd.days !== 0" class="ccd-num">{{ cd.days }}</strong>
+              <span v-if="cd.days !== 0" class="ccd-unit">天</span>
+            </div>
+          </button>
         </div>
 
         <!-- 电脑端专属丰富信息区 -->
@@ -908,16 +931,17 @@ const desktopProgress = computed(() => {
   };
 });
 
-const nearestCountdown = computed(() => {
-  const upcoming = store.countdowns
+const upcomingCountdowns = computed(() =>
+  store.countdowns
     .map((item) => {
       const st = resolveCountdownStatus(item, todayKey);
       return { ...item, ...st };
     })
     .filter((item) => !item.isPast)
-    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.days - b.days);
-  return upcoming[0] || null;
-});
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.days - b.days)
+);
+
+const nearestCountdown = computed(() => upcomingCountdowns.value[0] || null);
 
 function goToday() {
   selectDate(todayKey);
@@ -1598,6 +1622,98 @@ function goNextHoliday() {
 
 .pulse-sub.is-rest {
   color: var(--rest);
+}
+
+/* 日历页醒目倒数日卡片列表 */
+.cal-cd-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cal-cd-card {
+  width: 100%;
+  padding: 12px 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+
+.cal-cd-card:hover {
+  background: var(--glass-bg-strong);
+  transform: translateY(-2px);
+}
+
+.cal-cd-card.is-pinned {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--accent) 14%, var(--glass-bg-strong)) 0%,
+    color-mix(in srgb, var(--accent) 6%, var(--glass-bg-strong)) 100%
+  );
+  border-color: color-mix(in srgb, var(--accent) 36%, transparent);
+}
+
+.ccd-left {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ccd-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ccd-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ccd-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.ccd-date {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.ccd-right {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.ccd-num {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--accent);
+  line-height: 1;
+}
+
+.ccd-unit {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-3);
 }
 
 @media (max-width: 919px) {

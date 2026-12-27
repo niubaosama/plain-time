@@ -8,7 +8,7 @@ const COUNTDOWNS_KEY = 'sushi_cal_countdowns_v1';
 
 // 默认外观与功能偏好
 export const DEFAULT_PREFS = {
-  theme: 'light', // 'light' | 'dark' | 'auto'
+  theme: 'auto', // 'light' | 'dark' | 'auto'（默认跟随系统）
   palette: 'aurora', // 'aurora' | 'mint' | 'peach' | 'graphite'
   siteFont: 'system', // 'system' | 'wenkai' | 'noto-sans' | 'noto-serif'
   textSize: 'standard', // 'compact' | 'standard' | 'large'

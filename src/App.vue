@@ -13,7 +13,7 @@
         <span class="brand-mark" aria-hidden="true">
           <CalendarDays :size="15" :stroke-width="2.1" />
         </span>
-        <span class="brand-name">素时</span>
+        <span class="brand-name">日历</span>
       </button>
 
       <nav
@@ -151,6 +151,7 @@ import {
   Clock,
   Palmtree,
   SlidersHorizontal,
+  Wrench,
   Moon,
   Sun,
 } from 'lucide-vue-next';
@@ -169,16 +170,18 @@ import CalendarView from './views/CalendarView.vue';
 const YearView = defineAsyncComponent(() => import('./views/YearView.vue'));
 const FestivalsView = defineAsyncComponent(() => import('./views/FestivalsView.vue'));
 const TimeView = defineAsyncComponent(() => import('./views/TimeView.vue'));
+const ToolsView = defineAsyncComponent(() => import('./views/ToolsView.vue'));
 import YmPickerModal from './components/ui/YmPickerModal.vue';
 import SettingsDrawer from './components/ui/SettingsDrawer.vue';
 import GlassToast from './components/ui/GlassToast.vue';
 
-// 黄金 4 栏主导航：日历 -> 年历 -> 假期 -> 时光（内含时光进度与倒数日）
+// 5 栏主导航：日历 -> 年历 -> 假期 -> 时光 -> 工具
 const navItems = [
   { id: 'calendar', label: '日历', icon: CalendarDays, component: CalendarView },
   { id: 'year', label: '年历', icon: CalendarRange, component: YearView },
   { id: 'festivals', label: '假期', icon: Palmtree, component: FestivalsView },
   { id: 'time', label: '时光', icon: Clock, component: TimeView },
+  { id: 'tools', label: '工具', icon: Wrench, component: ToolsView },
 ];
 
 const activeComponent = computed(
@@ -394,8 +397,8 @@ function onKeydown(e) {
     return;
   }
 
-  // 数字键 1-4 快速切换主页面
-  if (['1', '2', '3', '4'].includes(e.key) && !store.settingsOpen && !store.ymModalOpen) {
+  // 数字键 1-5 快速切换主页面
+  if (['1', '2', '3', '4', '5'].includes(e.key) && !store.settingsOpen && !store.ymModalOpen) {
     const idx = Number(e.key) - 1;
     if (navItems[idx]) navigate(navItems[idx].id);
     return;
@@ -458,7 +461,7 @@ onBeforeUnmount(() => {
   display: none;
 }
 
-/* 手机端原生独立滚动视口：彻底隔离底部固定菜单栏，杜绝页面滚动与安卓拉伸拖扯底栏 */
+/* 手机端原生独立滚动视口：top 留白交由内部页面与悬浮胶囊顶栏处理，彻底消除吸顶上方露脑门与横线断层 */
 .page-viewport {
   flex: 1;
   min-height: 0;
@@ -469,7 +472,7 @@ onBeforeUnmount(() => {
   overflow-x: hidden;
   overscroll-behavior: none;
   -webkit-overflow-scrolling: touch;
-  padding: max(14px, env(safe-area-inset-top)) 14px calc(94px + env(safe-area-inset-bottom));
+  padding: 0 14px calc(86px + env(safe-area-inset-bottom));
 }
 
 /* 手机端分离式悬浮 Dock：精致等高同曲率主胶囊 + 右侧柔和方圆设置钮 */

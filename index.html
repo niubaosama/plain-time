@@ -9,9 +9,9 @@
     <meta name="theme-color" content="#eef3fb" id="meta-theme-color" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="素时" />
-    <title>素时</title>
-    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <meta name="apple-mobile-web-app-title" content="日历" />
+    <title>日历</title>
+    <link rel="icon" type="image/png" href="./icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <!-- 首帧防闪烁（FOUC）脚本：在 JS 加载前先锁定底色与主题属性 -->
     <style>
@@ -30,20 +30,21 @@
     <script>
       (function () {
         try {
+          var sysDark =
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var sysTheme = sysDark ? 'dark' : 'light';
+          var lastSys = localStorage.getItem('sushi_cal_last_sys_theme');
           var raw = localStorage.getItem('sushi_cal_prefs_v2');
-          if (raw) {
-            var p = JSON.parse(raw);
-            var dark =
-              p.theme === 'dark' ||
-              (p.theme === 'auto' &&
-                window.matchMedia &&
-                window.matchMedia('(prefers-color-scheme: dark)').matches);
-            document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-            if (p.palette) document.documentElement.dataset.palette = p.palette;
-            if (p.siteFont) document.documentElement.dataset.siteFont = p.siteFont;
-            if (p.textSize) document.documentElement.dataset.textSize = p.textSize;
-            if (p.motion) document.documentElement.dataset.motion = p.motion;
-          }
+          var p = raw ? JSON.parse(raw) : {};
+          var dark =
+            !p.theme || p.theme === 'auto' || (lastSys && lastSys !== sysTheme)
+              ? sysDark
+              : p.theme === 'dark';
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+          if (p.palette) document.documentElement.dataset.palette = p.palette;
+          if (p.siteFont) document.documentElement.dataset.siteFont = p.siteFont;
+          if (p.textSize) document.documentElement.dataset.textSize = p.textSize;
+          if (p.motion) document.documentElement.dataset.motion = p.motion;
         } catch (e) {}
       })();
     </script>
