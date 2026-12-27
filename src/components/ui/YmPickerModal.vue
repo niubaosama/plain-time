@@ -1,118 +1,163 @@
 <template>
   <GlassModal v-model="store.ymModalOpen" :title="isYearOnly ? '选择年份' : '选择年月'">
     <template #header>
-      <div class="ym-head-bar">
-        <div class="ym-head-nav">
-          <button class="icon-circle-btn" type="button" :aria-label="isYearOnly ? '上一页年份' : '上一年'" @click="shiftHead(-1)">
-            <ChevronLeft :size="17" :stroke-width="2" />
-          </button>
-          <span class="ym-year-text">
-            {{ isYearOnly ? `${decadeStart}~${decadeStart + 11}` : `${pickerYear} 年` }}
-          </span>
-          <button class="icon-circle-btn" type="button" :aria-label="isYearOnly ? '下一页年份' : '下一年'" @click="shiftHead(1)">
-            <ChevronRight :size="17" :stroke-width="2" />
-          </button>
-        </div>
-        <button class="ym-today-chip" type="button" @click="goToday">
+      <div class="wheel-head-bar">
+        <span class="wheel-title">
+          {{ isYearOnly ? `${selectedYear} 年` : `${selectedYear} 年 ${selectedMonth} 月` }}
+        </span>
+        <button class="wheel-today-chip" type="button" @click="goToday">
           {{ isYearOnly ? '今年' : '今天' }}
         </button>
       </div>
     </template>
 
-    <!-- 纯选年模式（年历、假期页专用，不展示月份） -->
-    <div
-      v-if="isYearOnly"
-      class="ym-grid"
-      data-no-nav-swipe
-      @touchstart.passive="onTouchStart"
-      @touchend.passive="onTouchEnd"
-    >
-      <button
-        v-for="y in yearList"
-        :key="y"
-        type="button"
-        class="ym-cell"
-        :class="{ 'is-active': y === store.viewYear, 'is-today-mark': y === todayYear && y !== store.viewYear }"
-        @click="pickYear(y)"
+    <!-- iOS 3D 无限循环阻尼滚轮选择器（1900 ~ 2100 年 + 1 ~ 12 月首尾循环无缝滚动） -->
+    <div class="wheel-stage" data-no-nav-swipe data-no-sheet-drag>
+      <div class="wheel-lens" aria-hidden="true"></div>
+
+      <!-- 年份无限循环滚轮 -->
+      <div
+        ref="yearColRef"
+        class="wheel-col"
+        @scroll.passive="onYearScroll"
       >
-        {{ y }}
-      </button>
+        <div class="wheel-pad"></div>
+        <button
+          v-for="(y, idx) in YEAR_RING"
+          :key="`y-${idx}`"
+          type="button"
+          class="wheel-item"
+          :class="getRingTone(idx, activeYearRingIdx)"
+          @click="scrollToIndex(yearColRef, idx, 'smooth')"
+        >
+          {{ y }} 年
+        </button>
+        <div class="wheel-pad"></div>
+      </div>
+
+      <!-- 月份无限循环滚轮（仅选年月模式显示） -->
+      <div
+        v-if="!isYearOnly"
+        ref="monthColRef"
+        class="wheel-col"
+        @scroll.passive="onMonthScroll"
+      >
+        <div class="wheel-pad"></div>
+        <button
+          v-for="(m, idx) in MONTH_RING"
+          :key="`m-${idx}`"
+          type="button"
+          class="wheel-item"
+          :class="getRingTone(idx, activeMonthRingIdx)"
+          @click="scrollToIndex(monthColRef, idx, 'smooth')"
+        >
+          {{ m }} 月
+        </button>
+        <div class="wheel-pad"></div>
+      </div>
     </div>
 
-    <!-- 选年月模式（日历页专用） -->
-    <div
-      v-else
-      class="ym-grid"
-      data-no-nav-swipe
-      @touchstart.passive="onTouchStart"
-      @touchend.passive="onTouchEnd"
-    >
-      <button
-        v-for="m in 12"
-        :key="m"
-        type="button"
-        class="ym-cell"
-        :class="{
-          'is-active': pickerYear === store.viewYear && m === store.viewMonth,
-          'is-today-mark': pickerYear === todayYear && m === todayMonth && !(pickerYear === store.viewYear && m === store.viewMonth),
-        }"
-        @click="pickMonth(m)"
-      >
-        {{ m }}月
-      </button>
-    </div>
+    <template #footer>
+      <button class="soft-btn" type="button" @click="store.ymModalOpen = false">取消</button>
+      <button class="primary-btn" type="button" @click="confirmPick">确定</button>
+    </template>
   </GlassModal>
 </template>
 
 <script setup>
 /**
- * 统一快捷年月 / 纯年份选择弹层（支持左右滑动翻年/翻页）
+ * 统一 iOS 3D 无限循环滚轮年月/纯年份选择器（1900 ~ 2100 年 & 1 ~ 12 月首尾循环）
+ * 采用 3 段无缝环带实现无限循环，隔离外层弹窗下拉手势
  */
-import { computed, ref, watch } from 'vue';
-import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
+import { computed, nextTick, ref, watch } from 'vue';
 import GlassModal from './GlassModal.vue';
 import { selectDate, store, todayKey } from '../../stores/appStore.js';
 
-const [todayYear, todayMonth] = todayKey.split('-').map(Number);
+const ITEM_H = 44;
+const MIN_YEAR = 1900;
+const MAX_YEAR = 2100;
+const YEAR_BASE = Array.from({ length: MAX_YEAR - MIN_YEAR + 1 }, (_, i) => MIN_YEAR + i); // 201 年
+const MONTH_BASE = Array.from({ length: 12 }, (_, i) => i + 1);
+
+// 三段环带实现无缝首尾循环（12月↔1月，2100年↔1900年）
+const YEAR_RING = [...YEAR_BASE, ...YEAR_BASE, ...YEAR_BASE];
+const MONTH_RING = [...MONTH_BASE, ...MONTH_BASE, ...MONTH_BASE];
+
+const [todayYear] = todayKey.split('-').map(Number);
 
 const isYearOnly = computed(() => store.ymModalMode === 'year');
-const pickerYear = ref(store.viewYear);
-const decadeStart = ref(Math.floor(store.viewYear / 12) * 12);
+const selectedYear = ref(store.viewYear);
+const selectedMonth = ref(store.viewMonth);
+const activeYearRingIdx = ref(YEAR_BASE.length);
+const activeMonthRingIdx = ref(MONTH_BASE.length);
 
-const yearList = computed(() =>
-  Array.from({ length: 12 }, (_, i) => decadeStart.value + i).filter((y) => y >= 1950 && y <= 2099)
-);
+const yearColRef = ref(null);
+const monthColRef = ref(null);
+
+function scrollToIndex(el, index, behavior = 'instant') {
+  if (!el) return;
+  el.scrollTo({ top: Math.max(0, index) * ITEM_H, behavior });
+}
 
 watch(
   () => store.ymModalOpen,
-  (val) => {
-    if (val) {
-      pickerYear.value = store.viewYear;
-      decadeStart.value = Math.max(1950, Math.floor((store.viewYear - 4) / 12) * 12 + 4);
-      // 保证当前年落在 12 格视野内
-      if (store.viewYear < decadeStart.value || store.viewYear > decadeStart.value + 11) {
-        decadeStart.value = Math.max(1950, store.viewYear - 5);
+  (open) => {
+    if (!open) return;
+    const clampedY = Math.max(MIN_YEAR, Math.min(MAX_YEAR, store.viewYear));
+    selectedYear.value = clampedY;
+    selectedMonth.value = store.viewMonth;
+    const yMidIdx = YEAR_BASE.length + (clampedY - MIN_YEAR);
+    const mMidIdx = MONTH_BASE.length + (store.viewMonth - 1);
+    activeYearRingIdx.value = yMidIdx;
+    activeMonthRingIdx.value = mMidIdx;
+    nextTick(() => {
+      scrollToIndex(yearColRef.value, yMidIdx, 'instant');
+      if (!isYearOnly.value) {
+        scrollToIndex(monthColRef.value, mMidIdx, 'instant');
       }
-    }
+    });
   }
 );
 
-function shiftHead(step) {
-  if (isYearOnly.value) {
-    decadeStart.value = Math.max(1950, Math.min(2088, decadeStart.value + step * 12));
-  } else {
-    pickerYear.value = Math.max(1950, Math.min(2099, pickerYear.value + step));
+// 无感循环重定位：滚出中间段边界时静默平移回中间段等价位置
+function handleRingScroll(el, baseLen, ringIdxRef, valRef, baseArr) {
+  if (!el) return;
+  let idx = Math.round(el.scrollTop / ITEM_H);
+  const maxIdx = baseLen * 3 - 1;
+  idx = Math.max(0, Math.min(maxIdx, idx));
+
+  if (idx < baseLen * 0.5) {
+    el.scrollTop += baseLen * ITEM_H;
+    idx += baseLen;
+  } else if (idx >= baseLen * 2.5) {
+    el.scrollTop -= baseLen * ITEM_H;
+    idx -= baseLen;
   }
+
+  ringIdxRef.value = idx;
+  valRef.value = baseArr[((idx % baseLen) + baseLen) % baseLen];
 }
 
-function pickYear(year) {
-  store.viewYear = year;
-  store.ymModalOpen = false;
+function onYearScroll() {
+  handleRingScroll(yearColRef.value, YEAR_BASE.length, activeYearRingIdx, selectedYear, YEAR_BASE);
 }
 
-function pickMonth(month) {
-  store.viewYear = pickerYear.value;
-  store.viewMonth = month;
+function onMonthScroll() {
+  handleRingScroll(monthColRef.value, MONTH_BASE.length, activeMonthRingIdx, selectedMonth, MONTH_BASE);
+}
+
+function getRingTone(idx, activeIdx) {
+  const dist = Math.abs(idx - activeIdx);
+  if (dist === 0) return 'is-center';
+  if (dist === 1) return 'is-near';
+  return 'is-far';
+}
+
+function confirmPick() {
+  store.viewYear = selectedYear.value;
+  if (!isYearOnly.value) {
+    store.viewMonth = selectedMonth.value;
+  }
   store.ymModalOpen = false;
 }
 
@@ -124,29 +169,10 @@ function goToday() {
   }
   store.ymModalOpen = false;
 }
-
-// 弹层内左右滑切年 / 切页
-let swipeStart = null;
-function onTouchStart(e) {
-  if (e.touches.length !== 1) return;
-  swipeStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-}
-function onTouchEnd(e) {
-  if (!swipeStart) return;
-  const t = e.changedTouches && e.changedTouches[0];
-  const s = swipeStart;
-  swipeStart = null;
-  if (!t) return;
-  const dx = t.clientX - s.x;
-  const dy = t.clientY - s.y;
-  if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-    shiftHead(dx < 0 ? 1 : -1);
-  }
-}
 </script>
 
 <style scoped>
-.ym-head-bar {
+.wheel-head-bar {
   flex: 1;
   display: flex;
   align-items: center;
@@ -154,21 +180,14 @@ function onTouchEnd(e) {
   gap: 8px;
 }
 
-.ym-head-nav {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ym-year-text {
-  font-size: 16px;
+.wheel-title {
+  font-size: 16.5px;
   font-weight: 700;
-  min-width: 84px;
-  text-align: center;
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 
-.ym-today-chip {
+.wheel-today-chip {
   height: 30px;
   padding: 0 11px;
   border-radius: 999px;
@@ -177,49 +196,100 @@ function onTouchEnd(e) {
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
-  transition: transform 0.12s ease, opacity 0.14s ease;
+  transition: transform 0.12s ease;
 }
 
-.ym-today-chip:active {
+.wheel-today-chip:active {
   transform: scale(0.94);
 }
 
-.ym-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
+.wheel-stage {
+  position: relative;
+  height: 220px;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.4) 18%,
+    #000 38%,
+    #000 62%,
+    rgba(0, 0, 0, 0.4) 82%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.4) 18%,
+    #000 38%,
+    #000 62%,
+    rgba(0, 0, 0, 0.4) 82%,
+    transparent 100%
+  );
 }
 
-.ym-cell {
+.wheel-lens {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
   height: 44px;
+  transform: translateY(-50%);
   border-radius: 14px;
-  background: var(--glass-bg-soft);
-  border: 1px solid var(--glass-border);
-  font-size: 14px;
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.wheel-col {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  height: 100%;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+.wheel-pad {
+  height: 88px;
+}
+
+.wheel-item {
+  width: 100%;
+  height: 44px;
+  scroll-snap-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--ink);
-  transition: background 0.14s ease, color 0.14s ease, transform 0.1s ease;
+  color: var(--ink-3);
+  transition: transform 0.16s ease, color 0.16s ease, opacity 0.16s ease;
 }
 
-.ym-cell:hover:not(.is-active) {
-  background: var(--glass-bg-strong);
-}
-
-.ym-cell:active {
-  transform: scale(0.94);
-}
-
-.ym-cell.is-today-mark {
-  border-color: var(--accent);
+.wheel-item.is-center {
   color: var(--accent);
-  background: var(--accent-soft);
+  font-weight: 800;
+  transform: scale(1.14);
+  opacity: 1;
 }
 
-.ym-cell.is-active {
-  background: var(--accent-grad);
-  border-color: transparent;
-  color: #ffffff;
-  box-shadow: 0 6px 16px var(--accent-shadow);
+.wheel-item.is-near {
+  color: var(--ink-2);
+  transform: scale(0.96);
+  opacity: 0.72;
+}
+
+.wheel-item.is-far {
+  color: var(--ink-3);
+  transform: scale(0.86);
+  opacity: 0.42;
 }
 </style>

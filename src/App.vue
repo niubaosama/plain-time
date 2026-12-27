@@ -144,13 +144,12 @@
 /**
  * 素时日历根组件（4-Tab 主导航 + 独立设置抽屉 + 全套桌面端快捷键）
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
   CalendarDays,
   CalendarRange,
   Clock,
   Palmtree,
-  Hourglass,
   SlidersHorizontal,
   Moon,
   Sun,
@@ -166,20 +165,19 @@ import {
   toggleTheme,
 } from './stores/appStore.js';
 import CalendarView from './views/CalendarView.vue';
-import YearView from './views/YearView.vue';
-import FestivalsView from './views/FestivalsView.vue';
-import TimeView from './views/TimeView.vue';
-import CountdownView from './views/CountdownView.vue';
+// 非首屏视图异步懒加载，缩短安卓 WebView 冷启动首帧时间
+const YearView = defineAsyncComponent(() => import('./views/YearView.vue'));
+const FestivalsView = defineAsyncComponent(() => import('./views/FestivalsView.vue'));
+const TimeView = defineAsyncComponent(() => import('./views/TimeView.vue'));
 import YmPickerModal from './components/ui/YmPickerModal.vue';
 import SettingsDrawer from './components/ui/SettingsDrawer.vue';
 import GlassToast from './components/ui/GlassToast.vue';
 
-// 主导航顺序按使用频率与时间尺度自然递进：日历 -> 年历 -> 假期 -> 倒数 -> 时光
+// 黄金 4 栏主导航：日历 -> 年历 -> 假期 -> 时光（内含时光进度与倒数日）
 const navItems = [
   { id: 'calendar', label: '日历', icon: CalendarDays, component: CalendarView },
   { id: 'year', label: '年历', icon: CalendarRange, component: YearView },
   { id: 'festivals', label: '假期', icon: Palmtree, component: FestivalsView },
-  { id: 'countdown', label: '倒数', icon: Hourglass, component: CountdownView },
   { id: 'time', label: '时光', icon: Clock, component: TimeView },
 ];
 
@@ -354,7 +352,7 @@ function onNavTouchEnd(e) {
 
 const [todayYearNum, todayMonthNum] = todayKey.split('-').map(Number);
 
-// 只要当前不在今日状态（切到了别的日期/月份，或不在日历今日视图），且设置抽屉关闭时，在设置按钮上方浮现快捷「今」按钮
+// 仅在「日历」主页面且当前不在今天时浮现快捷「今」悬浮钮，避免在年历/假期页遮挡底部内容
 const showQuickTodayFab = computed(() => {
   if (store.settingsOpen || store.ymModalOpen) return false;
   if (store.route === 'calendar') {
@@ -363,9 +361,6 @@ const showQuickTodayFab = computed(() => {
       store.viewYear !== todayYearNum ||
       store.viewMonth !== todayMonthNum
     );
-  }
-  if (store.route === 'year' || store.route === 'festivals') {
-    return store.viewYear !== todayYearNum;
   }
   return false;
 });
@@ -399,8 +394,8 @@ function onKeydown(e) {
     return;
   }
 
-  // 数字键 1-5 快速切换主页面
-  if (['1', '2', '3', '4', '5'].includes(e.key) && !store.settingsOpen && !store.ymModalOpen) {
+  // 数字键 1-4 快速切换主页面
+  if (['1', '2', '3', '4'].includes(e.key) && !store.settingsOpen && !store.ymModalOpen) {
     const idx = Number(e.key) - 1;
     if (navItems[idx]) navigate(navItems[idx].id);
     return;
@@ -568,53 +563,61 @@ onBeforeUnmount(() => {
   position: relative;
   flex: 1;
   min-width: 0;
-  height: 54px;
+  height: 56px;
   display: grid;
-  grid-template-columns: repeat(var(--pill-count, 5), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--pill-count, 4), minmax(0, 1fr));
   align-items: center;
   padding: 4px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.72) 100%);
-  backdrop-filter: blur(14px) saturate(160%);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  border-radius: 22px;
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.92) 0%, rgba(244, 247, 255, 0.78) 100%);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 24px;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.98);
   overflow: hidden;
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
 html[data-theme='dark'] .mobile-tabbar,
 html[data-theme='dark'] .mobile-settings-dock {
-  background: linear-gradient(180deg, rgba(30, 38, 62, 0.88) 0%, rgba(18, 24, 42, 0.78) 100%);
-  border-color: rgba(255, 255, 255, 0.14);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  background: linear-gradient(165deg, rgba(34, 43, 70, 0.9) 0%, rgba(18, 24, 42, 0.8) 100%);
+  border-color: rgba(255, 255, 255, 0.15);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
-/* 复刻 iOS 液态玻璃长药丸滑块（GPU translate3d 丝滑跟移 + 顶部镜面亮边） */
+/* iOS 液态拟态玻璃长药丸滑块：三段主题微渐变 + 镜面高光边 + 弹性衔接曲线 */
 .pill-glider {
   position: absolute;
   top: 4px;
   bottom: 4px;
   left: 4px;
-  width: calc((100% - 8px) / var(--pill-count, 5));
+  width: calc((100% - 8px) / var(--pill-count, 4));
   border-radius: 999px;
-  background: var(--accent-grad);
-  box-shadow: 0 6px 18px var(--accent-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.38);
-  transform: translate3d(calc(var(--active-index, 0) * 100%), 0, 0);
-  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 82%, #ffffff) 0%,
+    var(--accent) 52%,
+    color-mix(in srgb, var(--accent) 82%, #1e1b4b) 100%
+  );
+  box-shadow: 0 6px 18px var(--accent-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.46),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+  transform: translate3d(calc(var(--active-index, 0) * 100%), 0, 0) scale(1);
+  transition: transform 0.36s cubic-bezier(0.22, 1.12, 0.36, 1), border-radius 0.24s ease,
+    box-shadow 0.24s ease, filter 0.24s ease;
   pointer-events: none;
   z-index: 0;
+  will-change: transform;
 }
 
 .pill-glider.is-mobile {
-  border-radius: 17px;
+  border-radius: 19px;
 }
 
 /* iOS 液态拟态玻璃拖动浮起态：通透高光放大折射 + 无延迟跟手 */
 .pill-glider.is-liquid-active {
-  border-radius: 18px;
-  box-shadow: 0 10px 26px var(--accent-shadow), inset 0 1.5px 1px rgba(255, 255, 255, 0.56);
-  filter: brightness(1.06);
+  border-radius: 20px;
+  box-shadow: 0 12px 28px var(--accent-shadow), inset 0 1.5px 1px rgba(255, 255, 255, 0.62);
+  filter: brightness(1.07);
 }
 
 .mobile-tabbar.is-dock-dragging {
@@ -622,21 +625,21 @@ html[data-theme='dark'] .mobile-settings-dock {
 }
 
 .mobile-settings-dock {
-  width: 54px;
-  height: 54px;
+  width: 56px;
+  height: 56px;
   flex-shrink: 0;
-  border-radius: 22px;
+  border-radius: 24px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: var(--ink-2);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.72) 100%);
-  backdrop-filter: blur(14px) saturate(160%);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.18s ease,
-    color 0.18s ease;
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.92) 0%, rgba(244, 247, 255, 0.78) 100%);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  transition: transform 0.18s cubic-bezier(0.22, 1.15, 0.36, 1), background 0.2s ease,
+    color 0.2s ease;
 }
 
 .mobile-settings-dock:active {
@@ -658,13 +661,13 @@ html[data-theme='dark'] .mobile-settings-dock {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  height: 46px;
-  border-radius: 15px;
+  height: 48px;
+  border-radius: 19px;
   color: var(--ink-3);
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 600;
   line-height: 1;
-  transition: color 0.22s ease, transform 0.14s ease;
+  transition: color 0.24s ease, transform 0.2s cubic-bezier(0.22, 1.15, 0.36, 1);
 }
 
 .tab-btn:active {
@@ -673,6 +676,7 @@ html[data-theme='dark'] .mobile-settings-dock {
 
 .tab-btn.is-active {
   color: #ffffff;
+  transform: translateY(-0.5px);
 }
 
 /* 电脑宽屏：顶部悬浮 4-Tab 一体导航 + 右上角独立按钮 */

@@ -68,6 +68,10 @@ const sheetStyle = computed(() => {
 function onSheetTouchStart(e) {
   if (window.innerWidth >= 920 || e.touches.length !== 1) return;
   const target = e.target;
+  // 滚轮选择器等内部独立纵向滚动区域，彻底放行不触发抽屉下拉关闭
+  if (target && typeof target.closest === 'function' && target.closest('[data-no-sheet-drag], .wheel-stage')) {
+    return;
+  }
   const inHeader = target && typeof target.closest === 'function' && target.closest('.gm-drag-area');
   const bodyAtTop = !bodyRef.value || bodyRef.value.scrollTop <= 2;
   if (!inHeader && !bodyAtTop) return;

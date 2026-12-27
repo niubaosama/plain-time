@@ -503,7 +503,6 @@ const routeOptions = [
   { id: 'calendar', label: '日历' },
   { id: 'year', label: '年历' },
   { id: 'festivals', label: '假期' },
-  { id: 'countdown', label: '倒数' },
   { id: 'time', label: '时光' },
 ];
 

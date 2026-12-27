@@ -1,6 +1,72 @@
 <template>
   <div class="time-page">
-    <!-- 1. 实时时钟与今日流逝大卡（极简顶部：去掉多余“时光”大标题，直接呈现今日日期与实时时钟） -->
+    <!-- 1. 顶部整合：倒数日区块（去掉套娃外框，恢复大气独立毛玻璃卡片与正常舒展字号） -->
+    <section class="cd-section">
+      <div class="cd-section-head">
+        <span class="cd-section-title">倒数日</span>
+        <button class="primary-btn cd-head-add" type="button" @click="openCreateCd">
+          <Plus :size="15" :stroke-width="2.3" />
+          <span>新建</span>
+        </button>
+      </div>
+
+      <div v-if="cdItems.length === 0" class="glass-card cd-empty-row" @click="openCreateCd">
+        <span>暂无倒数日</span>
+      </div>
+
+      <div v-else class="cd-cards-stack">
+        <article
+          v-for="{ item, status } in cdItems"
+          :key="item.id"
+          class="glass-card cd-card"
+          :class="{ 'is-pinned': item.pinned }"
+        >
+          <button class="cd-left" type="button" @click="jumpToCalendarDate(status.targetKey)">
+            <div class="cd-title-row">
+              <span class="cd-title">{{ item.title }}</span>
+              <span class="cd-tag">{{ item.category || '重要' }}</span>
+            </div>
+            <span class="cd-meta">
+              {{ status.targetKey }} · {{ item.repeat === 'yearly' ? '每年重复' : '单次' }}
+            </span>
+          </button>
+
+          <div class="cd-right">
+            <div class="cd-counter">
+              <span class="cd-unit">
+                {{ status.days === 0 ? '就是今天' : status.days > 0 ? '还有' : '已过' }}
+              </span>
+              <template v-if="status.days !== 0">
+                <span class="cd-num">{{ Math.abs(status.days) }}</span>
+                <span class="cd-unit">天</span>
+              </template>
+            </div>
+            <div class="cd-ops">
+              <button
+                class="cd-icon-btn"
+                type="button"
+                :title="item.pinned ? '取消置顶' : '置顶高亮'"
+                aria-label="置顶"
+                @click="pinCountdownItem(item.id)"
+              >
+                <Pin :size="15" :stroke-width="1.9" />
+              </button>
+              <button
+                class="cd-icon-btn"
+                type="button"
+                title="删除"
+                aria-label="删除"
+                @click="removeCountdownItem(item.id)"
+              >
+                <Trash2 :size="15" :stroke-width="1.9" />
+              </button>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 2. 实时时钟与今日流逝大卡 -->
     <section class="glass-card today-hero">
       <div class="th-top">
         <div class="th-left">
@@ -137,13 +203,10 @@
       </div>
     </section>
 
-    <!-- 5. 实用工具：日期推算器（置底） -->
-    <section class="glass-card calc-card stagger-in" style="animation-delay: 230ms">
+    <!-- 5. 极简重构：日期推算（去冗余文字，通透 3 列细分隔数据条） -->
+    <section class="glass-card calc-card">
       <div class="calc-head">
-        <div>
-          <h2 class="sec-card-title">日期推算器</h2>
-          <p class="sec-card-sub">精准结合国务院法定调休统计工作日</p>
-        </div>
+        <h2 class="sec-card-title">日期推算</h2>
         <GlassSegmented
           v-model="calcMode"
           :options="[
@@ -154,88 +217,105 @@
       </div>
 
       <div v-if="calcMode === 'diff'" class="calc-body">
-        <div class="calc-field">
-          <label class="calc-label">日期区间（点击一次连续选起止日期）</label>
-          <GlassRangePicker v-model:start-key="diffStartKey" v-model:end-key="diffEndKey" />
-        </div>
+        <GlassRangePicker v-model:start-key="diffStartKey" v-model:end-key="diffEndKey" />
 
-        <div class="calc-result-grid">
-          <div class="calc-stat is-primary">
-            <span class="cs-num">{{ diffResult.totalDiff }}</span>
-            <span class="cs-lbl">相隔自然日</span>
+        <div class="calc-trio-bar">
+          <div class="calc-trio-col">
+            <strong class="ct-num is-accent">{{ diffResult.totalDiff }}</strong>
+            <span class="ct-lbl">相隔天</span>
           </div>
-          <div class="calc-stat">
-            <span class="cs-num">{{ diffResult.workDays }}</span>
-            <span class="cs-lbl">含工作日</span>
+          <span class="ct-div" aria-hidden="true"></span>
+          <div class="calc-trio-col">
+            <strong class="ct-num">{{ diffResult.workDays }}</strong>
+            <span class="ct-lbl">工作日</span>
           </div>
-          <div class="calc-stat">
-            <span class="cs-num is-rest">{{ diffResult.restDays }}</span>
-            <span class="cs-lbl">含休息日</span>
-          </div>
-          <div class="calc-stat">
-            <span class="cs-num is-sm">{{ diffResult.weeksText }}</span>
-            <span class="cs-lbl">折合周数</span>
+          <span class="ct-div" aria-hidden="true"></span>
+          <div class="calc-trio-col">
+            <strong class="ct-num is-rest">{{ diffResult.restDays }}</strong>
+            <span class="ct-lbl">休息日</span>
           </div>
         </div>
       </div>
 
       <div v-else class="calc-body">
-        <div class="calc-inputs-row is-offset">
-          <div class="calc-field">
-            <label class="calc-label">基准日期</label>
-            <GlassDatePicker v-model="offsetBaseKey" />
-          </div>
-          <div class="calc-field">
-            <label class="calc-label">方向与天数</label>
-            <div class="offset-ctrl-row">
-              <GlassSegmented
-                v-model="offsetDir"
-                :options="[
-                  { label: '往后', value: 1 },
-                  { label: '往前', value: -1 },
-                ]"
-              />
-              <input
-                v-model.number="offsetDays"
-                class="glass-num-input"
-                type="number"
-                min="0"
-                max="36500"
-                aria-label="天数"
-              />
-            </div>
+        <div class="calc-offset-grid">
+          <GlassDatePicker v-model="offsetBaseKey" />
+          <div class="offset-ctrl-row">
+            <GlassSegmented
+              v-model="offsetDir"
+              :options="[
+                { label: '往后', value: 1 },
+                { label: '往前', value: -1 },
+              ]"
+            />
+            <input
+              v-model.number="offsetDays"
+              class="glass-num-input"
+              type="number"
+              min="0"
+              max="36500"
+              aria-label="天数"
+            />
+            <span class="offset-unit">天</span>
           </div>
         </div>
 
         <div class="quick-days-row">
           <button
-            v-for="d in [7, 14, 30, 100, 180, 365]"
-            :key="d"
+            v-for="opt in quickDayOptions"
+            :key="opt.days"
             type="button"
             class="quick-day-pill"
-            :class="{ 'is-active': offsetDays === d }"
-            @click="offsetDays = d"
+            :class="{ 'is-active': offsetDays === opt.days }"
+            @click="offsetDays = opt.days"
           >
-            {{ d }} 天
+            {{ opt.label }}
           </button>
         </div>
 
-        <div class="offset-result-banner">
+        <button class="offset-result-banner" type="button" @click="jumpToCalendarDate(offsetResult.targetKey)">
           <div class="orb-left">
             <span class="orb-date">{{ offsetResult.dateText }}</span>
-            <span class="orb-meta">
-              {{ offsetResult.info.weekdayCn }} · {{ offsetResult.info.lunarFullText }}
-              <template v-if="offsetResult.info.statutoryName">
-                · {{ offsetResult.info.badge === 'rest' ? '休' : '班' }}({{ offsetResult.info.statutoryName }})
-              </template>
-            </span>
+            <span class="orb-meta">{{ offsetResult.info.weekdayCn }} · {{ offsetResult.info.lunarFullText }}</span>
           </div>
-          <button class="soft-btn orb-jump-btn" type="button" @click="jumpToCalendarDate(offsetResult.targetKey)">
-            看日历
-          </button>
-        </div>
+          <ChevronRight :size="16" :stroke-width="2" class="orb-arrow" />
+        </button>
       </div>
     </section>
+
+    <!-- 新建倒数日统一底部抽屉 -->
+    <GlassModal v-model="cdModalOpen" title="新建倒数日">
+      <form class="cd-form" @submit.prevent="submitCreateCd">
+        <div class="field-group">
+          <label class="field-label" for="time-cd-title">名称</label>
+          <input
+            id="time-cd-title"
+            v-model="cdForm.title"
+            class="field-input"
+            type="text"
+            maxlength="30"
+            placeholder="例如：生日、纪念日、出发"
+            autocomplete="off"
+          />
+        </div>
+        <div class="field-group">
+          <span class="field-label">日期</span>
+          <GlassDatePicker v-model="cdForm.dateKey" />
+        </div>
+        <div class="field-group">
+          <span class="field-label">分类</span>
+          <GlassSegmented v-model="cdForm.category" :options="cdCategoryOptions" wrap />
+        </div>
+        <div class="field-group">
+          <span class="field-label">重复</span>
+          <GlassSegmented v-model="cdForm.repeat" :options="cdRepeatOptions" block />
+        </div>
+      </form>
+      <template #footer>
+        <button class="soft-btn" type="button" @click="cdModalOpen = false">取消</button>
+        <button class="primary-btn" type="button" @click="submitCreateCd">保存</button>
+      </template>
+    </GlassModal>
   </div>
 </template>
 
@@ -245,9 +325,11 @@
  * 实时时钟、四维进度、紧凑无模糊边二十四节气阻尼卷轴、假期票根阻尼卷轴与底部日期推算器
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { ChevronRight, Pin, Plus, Trash2 } from 'lucide-vue-next';
 import GlassSegmented from '../components/ui/GlassSegmented.vue';
 import GlassDatePicker from '../components/ui/GlassDatePicker.vue';
 import GlassRangePicker from '../components/ui/GlassRangePicker.vue';
+import GlassModal from '../components/ui/GlassModal.vue';
 import {
   dateToKey,
   diffDays,
@@ -260,7 +342,73 @@ import {
   getYearSolarTerms,
   parseDateKey,
 } from '../lib/calendarEngine.js';
-import { jumpToCalendarDate, todayKey } from '../stores/appStore.js';
+import { resolveCountdownStatus } from '../lib/storage.js';
+import {
+  createCountdownItem,
+  jumpToCalendarDate,
+  pinCountdownItem,
+  removeCountdownItem,
+  showToast,
+  store,
+  todayKey,
+} from '../stores/appStore.js';
+
+// ==================== 顶部倒数日区块状态 ====================
+const cdModalOpen = ref(false);
+const cdForm = reactive({
+  title: '',
+  dateKey: todayKey,
+  category: '纪念',
+  repeat: 'yearly',
+});
+const cdCategoryOptions = [
+  { label: '纪念', value: '纪念' },
+  { label: '生日', value: '生日' },
+  { label: '工作', value: '工作' },
+  { label: '生活', value: '生活' },
+];
+const cdRepeatOptions = [
+  { label: '每年重复', value: 'yearly' },
+  { label: '仅此一次', value: 'none' },
+];
+const quickDayOptions = [
+  { label: '7天', days: 7 },
+  { label: '30天', days: 30 },
+  { label: '100天', days: 100 },
+  { label: '1年', days: 365 },
+];
+
+const cdItems = computed(() =>
+  store.countdowns
+    .map((item) => ({ item, status: resolveCountdownStatus(item, todayKey) }))
+    .sort((a, b) => {
+      if (a.item.pinned !== b.item.pinned) return a.item.pinned ? -1 : 1;
+      if (a.status.isPast !== b.status.isPast) return a.status.isPast ? 1 : -1;
+      return a.status.days - b.status.days;
+    })
+);
+
+function openCreateCd() {
+  cdForm.title = '';
+  cdForm.dateKey = store.selectedKey || todayKey;
+  cdForm.category = '纪念';
+  cdForm.repeat = 'yearly';
+  cdModalOpen.value = true;
+}
+
+function submitCreateCd() {
+  if (!cdForm.title.trim()) {
+    showToast('请先输入名称', 'error');
+    return;
+  }
+  createCountdownItem({
+    title: cdForm.title,
+    dateKey: cdForm.dateKey,
+    category: cdForm.category,
+    repeat: cdForm.repeat,
+  });
+  cdModalOpen.value = false;
+}
 
 const todayDate = parseDateKey(todayKey);
 const todayInfo = getDayInfo(todayDate.getFullYear(), todayDate.getMonth() + 1, todayDate.getDate());
@@ -562,6 +710,183 @@ const offsetResult = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+/* ==================== 顶部整合倒数日区块（大气独立毛玻璃卡片，与原倒数日页同规格正常字号） ==================== */
+.cd-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cd-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+
+.cd-section-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.cd-head-add {
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.cd-empty-row {
+  padding: 20px 18px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.cd-cards-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cd-card {
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.cd-card.is-pinned {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.cd-left {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+}
+
+.cd-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cd-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cd-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.cd-meta {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.cd-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.cd-counter {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cd-num {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--accent);
+  line-height: 1;
+}
+
+.cd-unit {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.cd-ops {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cd-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--glass-bg-soft);
+  border: 1px solid var(--glass-border-subtle);
+  color: var(--ink-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.cd-icon-btn:hover {
+  background: var(--glass-bg-strong);
+  color: var(--ink);
+}
+
+.cd-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.field-input {
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-soft);
+  font-size: 14px;
+  outline: none;
+}
+
+.field-input:focus {
+  border-color: var(--accent);
+  background: var(--glass-bg-strong);
 }
 
 .today-hero {
@@ -1046,15 +1371,28 @@ html[data-theme='dark'] .tk-coral { --h-fg: #df958b; }
   color: var(--ink-3);
 }
 
+.calc-offset-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
 .offset-ctrl-row {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
+.offset-unit {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+  flex-shrink: 0;
+}
+
 .glass-num-input {
   flex: 1;
-  min-width: 72px;
+  min-width: 64px;
   height: 38px;
   padding: 0 12px;
   border-radius: 12px;
@@ -1073,14 +1411,14 @@ html[data-theme='dark'] .tk-coral { --h-fg: #df958b; }
 }
 
 .quick-days-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
 }
 
 .quick-day-pill {
-  padding: 4px 11px;
-  border-radius: 999px;
+  height: 30px;
+  border-radius: 10px;
   background: var(--glass-bg-soft);
   border: 1px solid var(--glass-border-subtle);
   font-size: 12px;
@@ -1095,72 +1433,77 @@ html[data-theme='dark'] .tk-coral { --h-fg: #df958b; }
   color: var(--accent);
 }
 
-.calc-result-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-}
-
-.calc-stat {
-  padding: 10px 12px;
-  border-radius: 14px;
+/* 极简通透 3 列细分隔数据条（与 12 月概览同源高级风格） */
+.calc-trio-bar {
+  padding: 12px 6px;
+  border-radius: 16px;
   background: var(--glass-bg-soft);
   border: 1px solid var(--glass-border-subtle);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr) 1px minmax(0, 1fr);
+  align-items: center;
+}
+
+.calc-trio-col {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
 }
 
-.calc-stat.is-primary {
-  background: var(--accent-soft);
-  border-color: transparent;
+.ct-div {
+  width: 1px;
+  height: 28px;
+  background: var(--glass-border-subtle);
 }
 
-.cs-num {
-  font-size: 20px;
+.ct-num {
+  font-size: 22px;
   font-weight: 700;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
 
-.calc-stat.is-primary .cs-num {
+.ct-num.is-accent {
   color: var(--accent);
 }
 
-.cs-num.is-rest {
+.ct-num.is-rest {
   color: var(--rest);
 }
 
-.cs-num.is-sm {
-  font-size: 16px;
-  line-height: 24px;
-}
-
-.cs-lbl {
+.ct-lbl {
   font-size: 11px;
   color: var(--ink-3);
 }
 
 .offset-result-banner {
+  width: 100%;
   padding: 12px 14px;
-  border-radius: 16px;
+  border-radius: 15px;
   background: var(--accent-soft);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  text-align: left;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.offset-result-banner:active {
+  transform: scale(0.98);
 }
 
 .orb-left {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 
 .orb-date {
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 700;
   color: var(--accent);
   font-variant-numeric: tabular-nums;
@@ -1171,11 +1514,9 @@ html[data-theme='dark'] .tk-coral { --h-fg: #df958b; }
   color: var(--ink-2);
 }
 
-.orb-jump-btn {
+.orb-arrow {
+  color: var(--accent);
   flex-shrink: 0;
-  height: 32px;
-  padding: 0 12px;
-  font-size: 12px;
 }
 
 @media (min-width: 720px) {
@@ -1183,12 +1524,8 @@ html[data-theme='dark'] .tk-coral { --h-fg: #df958b; }
     grid-template-columns: repeat(4, 1fr);
   }
 
-  .calc-inputs-row {
+  .calc-offset-grid {
     grid-template-columns: repeat(2, 1fr);
-  }
-
-  .calc-result-grid {
-    grid-template-columns: repeat(4, 1fr);
   }
 }
 </style>

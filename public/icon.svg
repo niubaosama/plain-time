@@ -1,15 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#2563EB"/>
-      <stop offset="100%" stop-color="#1D4ED8"/>
+    <linearGradient id="bg" x1="12" y1="8" x2="98" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7C7CF8"/>
+      <stop offset="55%" stop-color="#5B5CE6"/>
+      <stop offset="100%" stop-color="#4644D6"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
-  <rect x="84" y="120" width="344" height="300" rx="48" fill="#FFFFFF"/>
-  <path d="M84 168a48 48 0 0 1 48-48h248a48 48 0 0 1 48 48v44H84v-44Z" fill="#EFF6FF"/>
-  <rect x="160" y="84" width="32" height="72" rx="16" fill="#93C5FD"/>
-  <rect x="320" y="84" width="32" height="72" rx="16" fill="#93C5FD"/>
-  <text x="256" y="346" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="148" font-weight="700" fill="#1E293B">25</text>
-  <circle cx="366" cy="252" r="16" fill="#E11D48"/>
+  <rect width="108" height="108" rx="26" fill="url(#bg)"/>
+  <rect x="20" y="28" width="68" height="58" rx="13" fill="#FFFFFF"/>
+  <path d="M33,28 H75 A13,13 0 0 1 88,41 V45 H20 V41 A13,13 0 0 1 33,28 Z" fill="#F43F5E"/>
+  <rect x="33" y="21" width="10" height="15" rx="4" fill="#EEF2FF"/>
+  <rect x="65" y="21" width="10" height="15" rx="4" fill="#EEF2FF"/>
+  <rect x="31" y="53" width="13" height="9" rx="3" fill="#CBD5E1"/>
+  <rect x="47.5" y="53" width="13" height="9" rx="3" fill="#CBD5E1"/>
+  <rect x="64" y="53" width="13" height="9" rx="3" fill="#F43F5E"/>
+  <rect x="31" y="67" width="13" height="9" rx="3" fill="#CBD5E1"/>
+  <rect x="47.5" y="67" width="13" height="9" rx="3" fill="#6366F1"/>
+  <rect x="64" y="67" width="13" height="9" rx="3" fill="#E2E8F0"/>
 </svg>

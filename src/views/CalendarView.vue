@@ -9,28 +9,41 @@
         <span class="cal-ganzhi-pill">{{ midInfo.ganZhiYear }}</span>
       </div>
 
-      <!-- 电脑端三联毛玻璃按钮组（手机端隐藏，改用滑动手势与右下角圆形「今」按钮替代） -->
-      <div class="header-actions desktop-header-actions">
-        <button class="icon-circle-btn" type="button" aria-label="上个月" title="上个月" @click="stepMonth(-1)">
-          <ChevronLeft :size="18" :stroke-width="2" />
-        </button>
+      <!-- 顶部右侧：手机与电脑均保留一键切换「上下/左右」翻页模式钮，电脑端旁列 < 今天 > -->
+      <div class="cal-header-right">
         <button
-          class="soft-btn"
-          :class="{ 'is-away': !isViewingToday }"
+          class="icon-circle-btn swipe-mode-btn"
           type="button"
-          aria-label="回到今天"
-          @click="goToday"
+          :title="swipeDir === 'vertical' ? '当前：上下滑动翻月（点击切换左右）' : '当前：左右滑动翻月（点击切换上下）'"
+          :aria-label="swipeDir === 'vertical' ? '切换为左右滑动翻月' : '切换为上下滑动翻月'"
+          @click="toggleSwipeMode"
         >
-          今天
+          <ArrowUpDown v-if="swipeDir === 'vertical'" :size="16" :stroke-width="2" />
+          <ArrowLeftRight v-else :size="16" :stroke-width="2" />
         </button>
-        <button class="icon-circle-btn" type="button" aria-label="下个月" title="下个月" @click="stepMonth(1)">
-          <ChevronRight :size="18" :stroke-width="2" />
-        </button>
+
+        <div class="header-actions desktop-header-actions">
+          <button class="icon-circle-btn" type="button" aria-label="上个月" title="上个月" @click="animateStepMonth(-1)">
+            <ChevronLeft :size="18" :stroke-width="2" />
+          </button>
+          <button
+            class="soft-btn"
+            :class="{ 'is-away': !isViewingToday }"
+            type="button"
+            aria-label="回到今天"
+            @click="goToday"
+          >
+            今天
+          </button>
+          <button class="icon-circle-btn" type="button" aria-label="下个月" title="下个月" @click="animateStepMonth(1)">
+            <ChevronRight :size="18" :stroke-width="2" />
+          </button>
+        </div>
       </div>
     </header>
 
     <div class="cal-grid-layout">
-      <!-- 左侧/主体：结合「轻日历」单页 6 周桌面 / 智能 5-6 周手机正方形网格 + 轻量方向翻页动效 -->
+      <!-- 左侧/主体：真·跟手物理滑动 3 月连体轨道（上下垂直列表 / 左右水平列表 + 1号正上方月份标注） -->
       <section class="glass-card cal-board" aria-label="日历面板" @wheel="onWheel">
         <div
           class="weekdays-row"
@@ -42,14 +55,13 @@
         </div>
 
         <div
+          ref="stageRef"
           class="days-stage"
-          :class="`swipe-${swipeDir}`"
+          :class="[`swipe-${swipeDir}`, `rows-${activeRowCount}`, { 'is-moving': isMovingTrack }]"
           @touchstart.passive="onTouchStart"
           @touchmove="onTouchMove"
           @touchend.passive="onTouchEnd"
           @touchcancel.passive="onTouchCancel"
-          @pointerdown="onStagePointerDown"
-          @pointerup="onStagePointerUp"
           @mousedown="onMouseDown"
         >
           <!-- 常驻背景月份数字水印（支持在设置中实时微调透明度、字重、字距与大小） -->
@@ -62,67 +74,90 @@
             {{ String(store.viewMonth).padStart(2, '0') }}
           </span>
 
-          <!-- 单月 6 周纯净网格（旧月退场 + 新月入场同步交错丝滑滑移） -->
-          <Transition :name="gridTransitionName">
+          <!-- 三月连体跟手轨道：[上月, 本月, 下月]，手指拖到哪跟到哪，松手弹性吸附定格 -->
+          <div
+            class="month-track"
+            :class="[`is-${swipeDir}`, { 'is-snapping': isSnapping }]"
+            :style="trackStyle"
+          >
             <div
-              :key="monthAnimKey"
-              class="days-grid"
-              :class="{ 'has-week-num': store.prefs.showWeekNumber }"
-              :data-visible-weeks="visibleWeeks"
+              v-for="pane in threeMonthPanes"
+              :key="pane.key"
+              class="month-pane"
               role="grid"
-              :aria-label="`${store.viewYear}年${store.viewMonth}月`"
+              :aria-label="`${pane.year}年${pane.month}月`"
             >
-              <template v-for="(row, rIdx) in monthRows" :key="row.key">
+              <!-- 仅在上下滑动模式下于 1 号正上方独立占位显示纯文字「X月」，绝不遮挡 1 号数字；左右翻页不显示 -->
+              <div
+                v-if="swipeDir === 'vertical'"
+                class="month-inline-head"
+                :class="{ 'has-week-num': store.prefs.showWeekNumber }"
+                aria-hidden="true"
+              >
+                <span v-if="store.prefs.showWeekNumber" class="mih-wk-pad"></span>
                 <span
-                  v-if="store.prefs.showWeekNumber"
-                  class="week-num-cell"
-                  :class="{
-                    'is-current-week': row.isCurrentWeek,
-                    'extra-week': rIdx >= visibleWeeks,
-                  }"
-                  role="rowheader"
-                  :title="`${row.weekYear}年第${row.weekNum}周`"
-                  aria-hidden="true"
+                  class="mih-label"
+                  :style="{ gridColumnStart: (store.prefs.showWeekNumber ? 2 : 1) + pane.firstOffset }"
                 >
-                  {{ row.weekNum }}
+                  {{ pane.month }}月
                 </span>
+              </div>
 
-                <button
-                  v-for="cell in row.cells"
-                  :key="cell.dateKey"
-                  type="button"
-                  role="gridcell"
-                  class="day-cell"
-                  :class="[
-                    {
-                      'extra-week': rIdx >= visibleWeeks,
-                      'is-outside': !cell.isCurrentMonth,
-                      'is-weekend': cell.isWeekend,
-                      'is-rest-day': store.prefs.showHolidayBadge && cell.badge === 'rest',
-                      'is-work-day': store.prefs.showHolidayBadge && cell.badge === 'work',
-                      'is-today': cell.dateKey === todayKey,
-                      'is-selected': cell.dateKey === store.selectedKey,
-                    },
-                    cell.subClass,
-                  ]"
-                  :aria-selected="String(cell.dateKey === store.selectedKey)"
-                  :aria-label="`${cell.year}年${cell.month}月${cell.day}日 ${cell.lunarFullText}`"
-                  @click="onCellClick(cell)"
-                >
+              <!-- 纯净当月网格（无跨月灰色重复行，绝不出现重复周） -->
+              <div
+                class="days-grid"
+                :class="{ 'has-week-num': store.prefs.showWeekNumber }"
+                :data-rows="pane.rows.length"
+              >
+                <template v-for="row in pane.rows" :key="row.key">
                   <span
-                    v-if="cell.cornerBadge"
-                    class="corner-badge"
-                    :class="cell.cornerBadge.cls"
+                    v-if="store.prefs.showWeekNumber"
+                    class="week-num-cell"
+                    :class="{ 'is-current-week': row.isCurrentWeek }"
+                    role="rowheader"
+                    :title="`${row.weekYear}年第${row.weekNum}周`"
+                    aria-hidden="true"
                   >
-                    {{ cell.cornerBadge.text }}
+                    {{ row.weekNum }}
                   </span>
-                  <span class="day-solar">{{ cell.day }}</span>
-                  <span class="day-sub">{{ cell.subText }}</span>
-                  <span v-if="cell.hasCountdown" class="cd-dot" aria-hidden="true"></span>
-                </button>
-              </template>
+
+                  <template v-for="(cell, cIdx) in row.cells" :key="cell ? cell.dateKey : `${row.key}-e${cIdx}`">
+                    <span v-if="!cell" class="day-spacer" aria-hidden="true"></span>
+                    <button
+                      v-else
+                      type="button"
+                      role="gridcell"
+                      class="day-cell"
+                      :class="[
+                        {
+                          'is-weekend': cell.isWeekend,
+                          'is-rest-day': store.prefs.showHolidayBadge && cell.badge === 'rest',
+                          'is-work-day': store.prefs.showHolidayBadge && cell.badge === 'work',
+                          'is-today': cell.dateKey === todayKey,
+                          'is-selected': cell.dateKey === store.selectedKey,
+                          'has-countdown': cell.hasCountdown,
+                        },
+                        cell.subClass,
+                      ]"
+                      :aria-selected="String(cell.dateKey === store.selectedKey)"
+                      :aria-label="`${cell.year}年${cell.month}月${cell.day}日 ${cell.lunarFullText}`"
+                      @click="onCellClick(cell)"
+                    >
+                      <span
+                        v-if="cell.cornerBadge"
+                        class="corner-badge"
+                        :class="cell.cornerBadge.cls"
+                      >
+                        {{ cell.cornerBadge.text }}
+                      </span>
+                      <span class="day-solar">{{ cell.day }}</span>
+                      <span class="day-sub">{{ cell.subText }}</span>
+                    </button>
+                  </template>
+                </template>
+              </div>
             </div>
-          </Transition>
+          </div>
         </div>
       </section>
 
@@ -342,6 +377,8 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import {
+  ArrowLeftRight,
+  ArrowUpDown,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -361,7 +398,7 @@ import {
   parseDateKey,
 } from '../lib/calendarEngine.js';
 import { getCountdownsOnDate, resolveCountdownStatus } from '../lib/storage.js';
-import { navigate, openYmModal, selectDate, shiftMonth, store, todayKey } from '../stores/appStore.js';
+import { navigate, openYmModal, selectDate, shiftMonth, store, todayKey, updatePrefs } from '../stores/appStore.js';
 
 const todayDate = parseDateKey(todayKey);
 const todayIsoWeek = getIsoWeekNumber(todayKey);
@@ -379,6 +416,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (clockTimer) clearInterval(clockTimer);
+  clearSnapTimer();
+  window.removeEventListener('mousemove', onMouseMove);
   window.removeEventListener('mouseup', onMouseUp);
 });
 
@@ -396,8 +435,13 @@ const greetingText = computed(() => {
   return '晚上好';
 });
 
-// 翻月方向（由设置抽屉控制：'horizontal' 左右滑 | 'vertical' 上下滑）
+// 翻月方向（由顶部切换钮与设置抽屉双向同步：'horizontal' 左右滑 | 'vertical' 上下滑）
 const swipeDir = computed(() => store.prefs.swipeDirection || 'vertical');
+
+function toggleSwipeMode() {
+  const next = swipeDir.value === 'vertical' ? 'horizontal' : 'vertical';
+  updatePrefs({ swipeDirection: next });
+}
 
 // 月历背景数字水印实时样式（与设置抽屉中的 4 项滑块联动）
 const watermarkStyle = computed(() => {
@@ -413,34 +457,91 @@ const watermarkStyle = computed(() => {
   };
 });
 
-// ==================== 「轻日历」同款单月轻量翻页 + 零冷却连续滚轮 + 双方向拖拽 ====================
-const monthEnterDir = ref(0); // 1=下月, -1=上月, 0=无动画
-const monthAnimSeq = ref(0);
+// ==================== 真·跟手物理滑动 3 月连体轨道（上下垂直列表 / 左右水平列表） ====================
+const stageRef = ref(null);
+const dragOffset = ref(0);
+const isSnapping = ref(false);
+const snapTarget = ref(0); // 0=停在中间(-100%), -1=滑向上月(0%), 1=滑向下月(-200%)
+let snapTimer = null;
 
-const monthAnimKey = computed(() => `${store.viewYear}-${store.viewMonth}`);
-const gridTransitionName = computed(() => {
-  if (!monthEnterDir.value || store.prefs.motion === 'reduced') return '';
-  const style = store.prefs.pageTransition || 'float';
-  if (style === 'fade') return 'cal-fade';
-  if (style === 'blur') return 'cal-blur';
-  const prefix = style === 'float' ? 'cal-float' : 'cal-slide';
-  if (swipeDir.value === 'vertical') {
-    return monthEnterDir.value > 0 ? `${prefix}-up` : `${prefix}-down`;
-  }
-  return monthEnterDir.value > 0 ? `${prefix}-left` : `${prefix}-right`;
+// 是否处于跟手拖动或弹性吸附中：仅此时展示跨月 1 号正上方的「X月」标注，静止停稳后自动隐藏
+const isMovingTrack = computed(() => Math.abs(dragOffset.value) > 4 || isSnapping.value);
+
+// 当前可见月份的真实行数（4/5/6 行），驱动舞台平滑自适应高度，杜绝 2 月方格被拉长变形
+const activeRowCount = computed(() => {
+  const targetIdx = snapTarget.value === -1 ? 0 : snapTarget.value === 1 ? 2 : 1;
+  const pane = threeMonthPanes.value[targetIdx] || threeMonthPanes.value[1];
+  return pane ? pane.rows.length : 5;
 });
 
-/**
- * 切换月份（带方向感轻量入场动画，绝无卡顿与重复周）
- */
-function stepMonth(amount) {
-  if (!amount) return;
-  monthEnterDir.value = Math.sign(amount);
-  monthAnimSeq.value += 1;
-  shiftMonth(amount);
+// 计算单个月份块在垂直模式下的精确像素高度（含 36px/40px 舒展月份标题行，与下方节日红底保持 8px 呼吸净距）
+function getVerticalMetrics() {
+  const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 920;
+  return {
+    headH: isDesktop ? 40 : 36,
+    rowH: isDesktop ? 76 : 52,
+    gap: isDesktop ? 8 : 4,
+  };
 }
 
-// 复刻「轻日历」零冷却动量累加滚轮：连续滚多格瞬间丝滑跟上，绝不停顿丢事件
+function getPaneHeightPx(rowCount) {
+  const { headH, rowH, gap } = getVerticalMetrics();
+  return headH + rowCount * rowH + Math.max(0, rowCount - 1) * gap;
+}
+
+const trackStyle = computed(() => {
+  if (swipeDir.value === 'horizontal') {
+    const basePct = -100 - snapTarget.value * 100;
+    return {
+      transform: `translate3d(calc(${basePct}% + ${dragOffset.value}px), 0, 0)`,
+    };
+  }
+  const { headH } = getVerticalMetrics();
+  const panes = threeMonthPanes.value;
+  const prevH = getPaneHeightPx(panes[0] ? panes[0].rows.length : 5);
+  const curH = getPaneHeightPx(panes[1] ? panes[1].rows.length : 5);
+  // 静止居中时多上移 headH，刚好藏住当前月标题；滑动到上/下月时同样精准对齐该月第一行
+  let baseY = -(prevH + headH);
+  if (snapTarget.value === -1) baseY = -headH;
+  else if (snapTarget.value === 1) baseY = -(prevH + curH + headH);
+  return {
+    transform: `translate3d(0, ${baseY + dragOffset.value}px, 0)`,
+  };
+});
+
+function clearSnapTimer() {
+  if (snapTimer) {
+    clearTimeout(snapTimer);
+    snapTimer = null;
+  }
+}
+
+/**
+ * 带真·物理滑移吸附的翻月动作（按钮、滚轮、松手拖拽统一走此路径）
+ */
+function animateStepMonth(step) {
+  if (!step) return;
+  if (Math.abs(step) > 1 || store.prefs.motion === 'reduced') {
+    clearSnapTimer();
+    isSnapping.value = false;
+    snapTarget.value = 0;
+    dragOffset.value = 0;
+    shiftMonth(step);
+    return;
+  }
+  clearSnapTimer();
+  isSnapping.value = true;
+  dragOffset.value = 0;
+  snapTarget.value = step > 0 ? 1 : -1;
+  snapTimer = setTimeout(() => {
+    isSnapping.value = false;
+    snapTarget.value = 0;
+    dragOffset.value = 0;
+    shiftMonth(step);
+  }, 240);
+}
+
+// 零冷却动量累加滚轮：连续滚多格瞬间跟上
 let wheelSum = 0;
 let wheelDir = 0;
 let lastWheelTs = 0;
@@ -467,51 +568,62 @@ function onWheel(e) {
   const steps = Math.min(12, Math.floor(Math.abs(wheelSum) / WHEEL_THRESHOLD));
   if (steps) {
     wheelSum -= dir * steps * WHEEL_THRESHOLD;
-    stepMonth(dir * steps);
+    animateStepMonth(dir * steps);
   }
 }
 
-// 电脑端鼠标拖拽 + 手机端触摸滑动（严格按设置中的左右/上下方向响应）
+// 手机触摸 + 电脑鼠标实时跟手拖拽
 let touchStart = null;
 let mouseStart = null;
 let suppressClickUntil = 0;
 
-// 当设置为「左右」翻月时，阻止日历区横向 pointer 事件冒泡给外层 App 切底部菜单，确保手机端左右翻月 100% 生效
-function onStagePointerDown(e) {
-  if (swipeDir.value === 'horizontal') {
-    e.stopPropagation();
-  }
-}
-
-function onStagePointerUp(e) {
-  if (swipeDir.value === 'horizontal') {
-    e.stopPropagation();
-  }
-}
-
 function onMouseDown(e) {
   if (e.button !== 0) return;
-  mouseStart = { x: e.clientX, y: e.clientY };
+  clearSnapTimer();
+  isSnapping.value = false;
+  snapTarget.value = 0;
+  mouseStart = { x: e.clientX, y: e.clientY, locked: false, time: performance.now() };
+  window.addEventListener('mousemove', onMouseMove);
   window.addEventListener('mouseup', onMouseUp);
 }
 
-function onMouseUp(e) {
-  window.removeEventListener('mouseup', onMouseUp);
+function onMouseMove(e) {
   if (!mouseStart) return;
   const dx = e.clientX - mouseStart.x;
   const dy = e.clientY - mouseStart.y;
-  mouseStart = null;
+  const useVertical = swipeDir.value === 'vertical';
+  const primary = useVertical ? dy : dx;
+  const secondary = useVertical ? dx : dy;
+  if (!mouseStart.locked && Math.abs(primary) > 6 && Math.abs(primary) > Math.abs(secondary) * 1.1) {
+    mouseStart.locked = true;
+  }
+  if (mouseStart.locked) {
+    dragOffset.value = primary;
+  }
+}
 
-  if (swipeDir.value === 'vertical') {
-    if (Math.abs(dy) > 48 && Math.abs(dy) > Math.abs(dx) * 1.1) {
-      suppressClickUntil = Date.now() + 300;
-      stepMonth(dy < 0 ? 1 : -1);
-    }
+function onMouseUp(e) {
+  window.removeEventListener('mousemove', onMouseMove);
+  window.removeEventListener('mouseup', onMouseUp);
+  if (!mouseStart) return;
+  const start = mouseStart;
+  mouseStart = null;
+  if (!start.locked) {
+    dragOffset.value = 0;
+    return;
+  }
+  suppressClickUntil = Date.now() + 260;
+  const primary = swipeDir.value === 'vertical' ? e.clientY - start.y : e.clientX - start.x;
+  const dt = Math.max(16, performance.now() - start.time);
+  const velocity = Math.abs(primary) / dt;
+  if (Math.abs(primary) > 46 || (Math.abs(primary) > 22 && velocity > 0.35)) {
+    animateStepMonth(primary < 0 ? 1 : -1);
   } else {
-    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.1) {
-      suppressClickUntil = Date.now() + 300;
-      stepMonth(dx < 0 ? 1 : -1);
-    }
+    isSnapping.value = true;
+    dragOffset.value = 0;
+    snapTimer = setTimeout(() => {
+      isSnapping.value = false;
+    }, 220);
   }
 }
 
@@ -520,11 +632,13 @@ function onTouchStart(e) {
   if (swipeDir.value === 'horizontal') {
     e.stopPropagation();
   }
+  clearSnapTimer();
+  isSnapping.value = false;
+  snapTarget.value = 0;
   const t = e.touches[0];
-  touchStart = { x: t.clientX, y: t.clientY, locked: false };
+  touchStart = { x: t.clientX, y: t.clientY, locked: false, time: performance.now() };
 }
 
-// 严格尊重设置中的左右/上下翻月方向；上下翻月模式放行左右滑给外层切主菜单
 function onTouchMove(e) {
   if (!touchStart || e.touches.length !== 1) return;
   const t = e.touches[0];
@@ -533,62 +647,84 @@ function onTouchMove(e) {
   const useVertical = swipeDir.value === 'vertical';
   const primary = useVertical ? dy : dx;
   const secondary = useVertical ? dx : dy;
-  if (Math.abs(primary) > 12 && Math.abs(primary) > Math.abs(secondary) * 1.08) {
-    touchStart.locked = true;
+
+  if (!touchStart.locked) {
+    if (Math.abs(primary) > 8 && Math.abs(primary) > Math.abs(secondary) * 1.08) {
+      touchStart.locked = true;
+    } else if (Math.abs(secondary) > 14 && Math.abs(secondary) > Math.abs(primary) * 1.15) {
+      // 垂直模式下左右滑放行给外层 App.vue 切主菜单
+      touchStart = null;
+      return;
+    }
   }
-  if (touchStart.locked) {
+  if (touchStart && touchStart.locked) {
     e.stopPropagation();
     if (e.cancelable) e.preventDefault();
+    dragOffset.value = primary;
   }
 }
 
 function onTouchEnd(e) {
   if (!touchStart) return;
-  const t = e.changedTouches[0];
-  const dx = t.clientX - touchStart.x;
-  const dy = t.clientY - touchStart.y;
-  const useVertical = swipeDir.value === 'vertical';
-  const primary = useVertical ? dy : dx;
-  const secondary = useVertical ? dx : dy;
+  const start = touchStart;
+  touchStart = null;
   if (swipeDir.value === 'horizontal') {
     e.stopPropagation();
   }
-  if (touchStart.locked && Math.abs(primary) > 36 && Math.abs(primary) > Math.abs(secondary) * 1.08) {
-    e.stopPropagation();
-    suppressClickUntil = Date.now() + 300;
-    stepMonth(primary < 0 ? 1 : -1);
+  if (!start.locked) {
+    dragOffset.value = 0;
+    return;
   }
-  touchStart = null;
+  e.stopPropagation();
+  suppressClickUntil = Date.now() + 260;
+  const t = e.changedTouches && e.changedTouches[0];
+  const primary = t
+    ? swipeDir.value === 'vertical'
+      ? t.clientY - start.y
+      : t.clientX - start.x
+    : dragOffset.value;
+  const dt = Math.max(16, performance.now() - start.time);
+  const velocity = Math.abs(primary) / dt;
+
+  if (Math.abs(primary) > 42 || (Math.abs(primary) > 20 && velocity > 0.32)) {
+    animateStepMonth(primary < 0 ? 1 : -1);
+  } else {
+    isSnapping.value = true;
+    dragOffset.value = 0;
+    snapTimer = setTimeout(() => {
+      isSnapping.value = false;
+    }, 220);
+  }
 }
 
 function onTouchCancel() {
   touchStart = null;
+  isSnapping.value = true;
+  dragOffset.value = 0;
+  snapTimer = setTimeout(() => {
+    isSnapping.value = false;
+  }, 200);
 }
 
 function onCellClick(cell) {
   if (Date.now() < suppressClickUntil) return;
-  if (!cell.isCurrentMonth) {
-    const curYm = store.viewYear * 12 + store.viewMonth;
-    const targetYm = cell.year * 12 + cell.month;
-    monthEnterDir.value = Math.sign(targetYm - curYm);
-    monthAnimSeq.value += 1;
-  }
   selectDate(cell.dateKey);
 }
 
-// ==================== 当月 6 周（42 格）数据与智能 5/6 周计算 ====================
-const visibleWeeks = computed(() => {
-  const first = new Date(store.viewYear, store.viewMonth - 1, 1);
-  const offset = (first.getDay() - store.prefs.weekStart + 7) % 7;
-  const daysInMonth = new Date(store.viewYear, store.viewMonth, 0).getDate();
-  return Math.max(5, Math.ceil((offset + daysInMonth) / 7));
-});
-
-const monthRows = computed(() => {
-  const raw = getMonthGrid(store.viewYear, store.viewMonth, store.prefs.weekStart);
+// ==================== 构建单个纯净月份块（仅当月真实日期 + 1号正上方月份标题） ====================
+function buildMonthPane(year, month) {
+  const weekStart = store.prefs.weekStart;
   const showBadge = store.prefs.showHolidayBadge;
+  const showSolarTerms = store.prefs.showSolarTerms;
+  const showLunar = store.prefs.showLunar;
+  const first = new Date(year, month - 1, 1);
+  const firstOffset = (first.getDay() - weekStart + 7) % 7;
+  const totalDays = new Date(year, month, 0).getDate();
+  const totalRows = Math.ceil((firstOffset + totalDays) / 7);
 
-  const decorated = raw.map((cell) => {
+  const flat = new Array(totalRows * 7).fill(null);
+  for (let d = 1; d <= totalDays; d++) {
+    const cell = getDayInfo(year, month, d);
     const isStatutoryRest = showBadge && cell.badge === 'rest';
     const isStatutoryWork = showBadge && cell.badge === 'work';
     const isToday = cell.dateKey === todayKey;
@@ -598,50 +734,69 @@ const monthRows = computed(() => {
     if (cell.subType === 'festival') {
       subText = cell.subLabel;
       subClass = isStatutoryRest ? 'sub-rest' : 'sub-festival';
-    } else if (cell.subType === 'solar-term' && store.prefs.showSolarTerms) {
+    } else if (cell.subType === 'solar-term' && showSolarTerms) {
       subText = cell.subLabel;
       subClass = 'sub-solar-term';
-    } else if (store.prefs.showLunar) {
+    } else if (showLunar) {
       subText = cell.subLabel;
       if (isStatutoryRest) subClass = 'sub-rest';
       else if (cell.subType === 'lunar-month') subClass = 'sub-lunar-month';
     }
 
     let cornerBadge = null;
-    if (isStatutoryWork) {
-      cornerBadge = { text: '班', cls: 'is-work-badge' };
-    } else if (isStatutoryRest) {
-      cornerBadge = { text: '休', cls: 'is-rest-badge' };
-    } else if (isToday) {
-      cornerBadge = { text: '今', cls: 'is-today-badge' };
-    }
+    if (isStatutoryWork) cornerBadge = { text: '班', cls: 'is-work-badge' };
+    else if (isStatutoryRest) cornerBadge = { text: '休', cls: 'is-rest-badge' };
+    else if (isToday) cornerBadge = { text: '今', cls: 'is-today-badge' };
 
     const cds = getCountdownsOnDate(cell.dateKey, store.countdowns);
-    return {
+    const hasCountdown = cds.length > 0;
+
+    flat[firstOffset + d - 1] = {
       ...cell,
       subText,
       subClass,
       cornerBadge,
-      hasCountdown: cds.length > 0,
+      hasCountdown,
     };
-  });
+  }
 
   const rows = [];
-  for (let r = 0; r < 6; r++) {
-    const slice = decorated.slice(r * 7, r * 7 + 7);
-    const refCell = slice[3] || slice[0];
-    const weekNum = getIsoWeekNumber(refCell.dateKey);
+  for (let r = 0; r < totalRows; r++) {
+    const slice = flat.slice(r * 7, r * 7 + 7);
+    const refCell = slice.find(Boolean);
+    const weekNum = refCell ? getIsoWeekNumber(refCell.dateKey) : 1;
     const isCurrentWeek =
-      refCell.year === todayYear && weekNum === todayIsoWeek && slice.some((c) => c.dateKey === todayKey);
+      Boolean(refCell) &&
+      refCell.year === todayYear &&
+      weekNum === todayIsoWeek &&
+      slice.some((c) => c && c.dateKey === todayKey);
     rows.push({
-      key: `${store.viewYear}-${store.viewMonth}-r${r}`,
-      weekYear: refCell.year,
+      key: `${year}-${month}-r${r}`,
+      weekYear: refCell ? refCell.year : year,
       weekNum,
       isCurrentWeek,
       cells: slice,
     });
   }
-  return rows;
+
+  return {
+    key: `${year}-${month}`,
+    year,
+    month,
+    firstOffset,
+    rows,
+  };
+}
+
+// 三月连体数据：[上月, 本月, 下月]
+const threeMonthPanes = computed(() => {
+  const prevD = new Date(store.viewYear, store.viewMonth - 2, 1);
+  const nextD = new Date(store.viewYear, store.viewMonth, 1);
+  return [
+    buildMonthPane(prevD.getFullYear(), prevD.getMonth() + 1),
+    buildMonthPane(store.viewYear, store.viewMonth),
+    buildMonthPane(nextD.getFullYear(), nextD.getMonth() + 1),
+  ];
 });
 
 const midInfo = computed(() => getDayInfo(store.viewYear, store.viewMonth, 15));
@@ -765,20 +920,11 @@ const nearestCountdown = computed(() => {
 });
 
 function goToday() {
-  const curYm = store.viewYear * 12 + store.viewMonth;
-  const targetYm = todayDate.getFullYear() * 12 + (todayDate.getMonth() + 1);
-  monthEnterDir.value = Math.sign(targetYm - curYm);
-  if (monthEnterDir.value !== 0) monthAnimSeq.value += 1;
   selectDate(todayKey);
 }
 
 function goNextHoliday() {
   if (!nextHoliday.value) return;
-  const td = parseDateKey(nextHoliday.value.startKey);
-  const curYm = store.viewYear * 12 + store.viewMonth;
-  const targetYm = td.getFullYear() * 12 + (td.getMonth() + 1);
-  monthEnterDir.value = Math.sign(targetYm - curYm);
-  if (monthEnterDir.value !== 0) monthAnimSeq.value += 1;
   selectDate(nextHoliday.value.startKey);
 }
 </script>
@@ -856,13 +1002,110 @@ function goNextHoliday() {
   display: block;
 }
 
+.cal-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swipe-mode-btn {
+  width: 34px;
+  height: 34px;
+  color: var(--ink-2);
+}
+
+/* 自适应当前月真实行数高度（每行固定 52px 黄金方格，4/5/6 行平滑伸缩绝不变形拉长） */
 .days-stage {
+  --row-h: 52px;
+  --row-gap: 4px;
   position: relative;
-  height: 296px;
+  height: calc(5 * var(--row-h) + 4 * var(--row-gap) + 4px);
   padding: 2px;
   overflow: hidden;
   cursor: grab;
   touch-action: none;
+  transition: height 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.days-stage.rows-4 {
+  height: calc(4 * var(--row-h) + 3 * var(--row-gap) + 4px);
+}
+
+.days-stage.rows-5 {
+  height: calc(5 * var(--row-h) + 4 * var(--row-gap) + 4px);
+}
+
+.days-stage.rows-6 {
+  height: calc(6 * var(--row-h) + 5 * var(--row-gap) + 4px);
+}
+
+.days-stage:active {
+  cursor: grabbing;
+}
+
+/* 三月连体真跟手物理轨道：水平并排或垂直堆叠 */
+.month-track {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  will-change: transform;
+}
+
+.month-track.is-horizontal {
+  flex-direction: row;
+}
+
+.month-track.is-vertical {
+  flex-direction: column;
+  height: auto;
+}
+
+.month-track.is-snapping {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.month-pane {
+  position: relative;
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.month-track.is-vertical .month-pane {
+  flex: 0 0 auto;
+  height: auto;
+}
+
+/* 仅上下滑动时的独立跨月月份标题行（36px 舒展留白，与下方带边框节日格拉开 8px 净距，柔和主题渐变字感） */
+.month-inline-head {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  column-gap: 3px;
+  align-items: center;
+  height: 36px;
+  padding: 8px 0 8px;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.month-inline-head.has-week-num {
+  grid-template-columns: 15px repeat(7, minmax(0, 1fr));
+}
+
+.mih-label {
+  justify-self: center;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* 常驻月历数字水印（由设置滑块实时驱动：透明度、字重、字距、大小） */
@@ -890,31 +1133,21 @@ function goNextHoliday() {
   transition: opacity 0.15s ease, font-size 0.15s ease;
 }
 
-/* 单月纯净网格（手机端固定总高度，5周/6周自动等分撑满，绝不忽高忽低） */
+/* 单月纯净网格（固定行高 52px，绝不拉伸变形） */
 .days-grid {
-  position: relative;
-  z-index: 1;
-  height: 100%;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  grid-template-rows: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: var(--row-h);
   column-gap: 3px;
-  row-gap: 4px;
+  row-gap: var(--row-gap);
 }
 
 .days-grid.has-week-num {
   grid-template-columns: 15px repeat(7, minmax(0, 1fr));
 }
 
-/* 手机端当本月 5 周即可排满时隐藏多余第 6 行，并自动 5 行等分撑满固定高度 */
-@media (max-width: 919px) {
-  .days-grid[data-visible-weeks='5'] {
-    grid-template-rows: repeat(5, minmax(0, 1fr));
-  }
-
-  .days-grid[data-visible-weeks='5'] > .extra-week {
-    display: none;
-  }
+.day-spacer {
+  display: block;
 }
 
 /* 4 套翻月过渡动效（全程禁止小数 scale，退场层 inset: 2px 与网格像素级对齐，彻底杜绝字体模糊与位移抖动） */
@@ -1071,6 +1304,16 @@ function goNextHoliday() {
   color: var(--ink);
 }
 
+/* 倒数日标记：保留完整农历，采用极淡主题描边方框 + 主题色日期数字（与今天实底、选中粗框形成清晰克制区分） */
+.day-cell.has-countdown:not(.is-today):not(.is-selected):not(.is-rest-day) {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 34%, transparent);
+}
+
+.day-cell.has-countdown:not(.is-rest-day):not(.is-weekend) .day-solar {
+  color: var(--accent);
+}
+
 /* 今天：柔和主题浅底（若今天本身是周末或法定休假，数字仍保持红色） */
 .day-cell.is-today:not(.is-rest-day) {
   background: var(--accent-soft);
@@ -1140,7 +1383,8 @@ function goNextHoliday() {
   font-weight: 600;
 }
 
-.day-cell.sub-festival:not(.is-rest-day) .day-sub {
+.day-cell.sub-festival:not(.is-rest-day) .day-sub,
+.day-cell.sub-countdown:not(.is-rest-day) .day-sub {
   color: var(--accent);
   font-weight: 600;
 }
@@ -1179,13 +1423,14 @@ function goNextHoliday() {
   background: var(--accent);
 }
 
-.cd-dot {
+.cd-bar {
   position: absolute;
   bottom: 3px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
+  width: 14px;
+  height: 2.5px;
+  border-radius: 999px;
   background: var(--accent);
+  opacity: 0.78;
 }
 
 /* ==================== 右侧 / 手机端详情区 ==================== */
@@ -1399,16 +1644,28 @@ function goNextHoliday() {
   }
 
   .days-stage {
-    height: auto;
+    --row-h: 76px;
+    --row-gap: 8px;
     padding: 3px;
     touch-action: auto;
   }
 
-  .days-grid {
-    height: auto;
-    grid-template-rows: none;
+  .month-inline-head {
+    height: 40px;
+    padding: 10px 0 8px;
     column-gap: 8px;
-    row-gap: 8px;
+  }
+
+  .month-inline-head.has-week-num {
+    grid-template-columns: 30px repeat(7, minmax(0, 1fr));
+  }
+
+  .mih-label {
+    font-size: 14.5px;
+  }
+
+  .days-grid {
+    column-gap: 8px;
   }
 
   .days-grid.has-week-num {
@@ -1421,7 +1678,7 @@ function goNextHoliday() {
 
   .day-cell {
     aspect-ratio: auto;
-    height: 78px;
+    height: 100%;
     border-radius: 16px;
     border-width: 2px;
   }

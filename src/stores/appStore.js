@@ -43,14 +43,21 @@ const todayDate = parseDateKey(todayKey);
 let toastTimer = null;
 
 const initialPrefs = loadPrefs();
-const VALID_ROUTES = new Set(['calendar', 'year', 'festivals', 'countdown', 'time']);
+const VALID_ROUTES = new Set(['calendar', 'year', 'festivals', 'time']);
+const resolvedInitRoute =
+  initialPrefs.defaultRoute === 'countdown'
+    ? 'time'
+    : VALID_ROUTES.has(initialPrefs.defaultRoute)
+      ? initialPrefs.defaultRoute
+      : 'calendar';
 
 export const store = reactive({
-  route: VALID_ROUTES.has(initialPrefs.defaultRoute) ? initialPrefs.defaultRoute : 'calendar',
+  route: resolvedInitRoute,
   viewYear: todayDate.getFullYear(),
   viewMonth: todayDate.getMonth() + 1,
   selectedKey: todayKey,
   festivalTab: 'holidays', // 'holidays' | 'terms'
+  timeTab: initialPrefs.defaultRoute === 'countdown' ? 'countdown' : 'overview', // 'overview'(时光) | 'countdown'(倒数)
   ymModalOpen: false,
   ymModalMode: 'ym', // 'ym'(选年月) | 'year'(纯选年)
   settingsOpen: false,
@@ -118,11 +125,16 @@ export function openYmModal(mode = 'ym') {
 }
 
 /**
- * 切换主页面
+ * 切换主页面（兼容原 'countdown' 路由，自动落入「时光 → 倒数」页签）
  */
 export function navigate(route) {
-  if (store.route === route) return;
-  store.route = route;
+  let targetRoute = route;
+  if (route === 'countdown') {
+    targetRoute = 'time';
+    store.timeTab = 'countdown';
+  }
+  if (store.route === targetRoute) return;
+  store.route = targetRoute;
   const vp = document.querySelector('.page-viewport');
   if (vp) vp.scrollTop = 0;
   window.scrollTo({ top: 0, behavior: 'instant' });

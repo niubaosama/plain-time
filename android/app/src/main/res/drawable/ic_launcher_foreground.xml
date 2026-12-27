@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 素时现代日历自适应图标前景：纯白极简日历页 + 双装订环 + 红标顶栏 + 精致日期网格 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 柔和底层投影 -->
+    <path
+        android:fillColor="#261E1B4B"
+        android:pathData="M34,34 L74,34 A11,11 0 0 1 85,45 L85,75 A11,11 0 0 1 74,86 L34,86 A11,11 0 0 1 23,75 L23,45 A11,11 0 0 1 34,34 Z" />
+
+    <!-- 纯白日历主体圆角卡片 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,31 L74,31 A11,11 0 0 1 85,42 L85,72 A11,11 0 0 1 74,83 L34,83 A11,11 0 0 1 23,72 L23,42 A11,11 0 0 1 34,31 Z" />
+
+    <!-- 日历顶部柔红顶栏 -->
+    <path
+        android:fillColor="#F43F5E"
+        android:pathData="M34,31 L74,31 A11,11 0 0 1 85,42 L85,46 L23,46 L23,42 A11,11 0 0 1 34,31 Z" />
+
+    <!-- 左右双装订圆环扣 -->
+    <path
+        android:fillColor="#EEF2FF"
+        android:pathData="M37,25 L41,25 A3,3 0 0 1 44,28 L44,36 A3,3 0 0 1 41,39 L37,39 A3,3 0 0 1 34,36 L34,28 A3,3 0 0 1 37,25 Z" />
+    <path
+        android:fillColor="#EEF2FF"
+        android:pathData="M67,25 L71,25 A3,3 0 0 1 74,28 L74,36 A3,3 0 0 1 71,39 L67,39 A3,3 0 0 1 64,36 L64,28 A3,3 0 0 1 67,25 Z" />
+
+    <!-- 日历内部极简 3x2 精致圆角方格（右下高亮当前日） -->
+    <path android:fillColor="#CBD5E1" android:pathData="M35,54 h8 a2.5,2.5 0 0 1 2.5,2.5 v4 a2.5,2.5 0 0 1 -2.5,2.5 h-8 a2.5,2.5 0 0 1 -2.5,-2.5 v-4 a2.5,2.5 0 0 1 2.5,-2.5 z" />
+    <path android:fillColor="#CBD5E1" android:pathData="M50,54 h8 a2.5,2.5 0 0 1 2.5,2.5 v4 a2.5,2.5 0 0 1 -2.5,2.5 h-8 a2.5,2.5 0 0 1 -2.5,-2.5 v-4 a2.5,2.5 0 0 1 2.5,-2.5 z" />
+    <path android:fillColor="#F43F5E" android:pathData="M65,54 h8 a2.5,2.5 0 0 1 2.5,2.5 v4 a2.5,2.5 0 0 1 -2.5,2.5 h-8 a2.5,2.5 0 0 1 -2.5,-2.5 v-4 a2.5,2.5 0 0 1 2.5,-2.5 z" />
+
+    <path android:fillColor="#CBD5E1" android:pathData="M35,66 h8 a2.5,2.5 0 0 1 2.5,2.5 v4 a2.5,2.5 0 0 1 -2.5,2.5 h-8 a2.5,2.5 0 0 1 -2.5,-2.5 v-4 a2.5,2.5 0 0 1 2.5,-2.5 z" />
+    <path android:fillColor="#6366F1" android:pathData="M50,66 h8 a2.5,2.5 0 0 1 2.5,2.5 v4 a2.5,2.5 0 0 1 -2.5,2.5 h-8 a2.5,2.5 0 0 1 -2.5,-2.5 v-4 a2.5,2.5 0 0 1 2.5,-2.5 z" />
+    <path android:fillColor="#E2E8F0" android:pathData="M65,66 h8 a2.5,2.5 0 0 1 2.5,2.5 v4 a2.5,2.5 0 0 1 -2.5,2.5 h-8 a2.5,2.5 0 0 1 -2.5,-2.5 v-4 a2.5,2.5 0 0 1 2.5,-2.5 z" />
+</vector>
