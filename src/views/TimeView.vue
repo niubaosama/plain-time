@@ -161,7 +161,7 @@
     <section class="glass-card scroll-track-card stagger-in" style="animation-delay: 185ms">
       <div class="tk-head">
         <div>
-          <span class="tk-kicker">{{ todayInfo.year }} 假期</span>
+          <span class="tk-kicker">{{ todayInfo.year }} 年度假期</span>
           <div class="tk-title-row">
             <strong class="tk-main">{{ holidayTrack.headline }}</strong>
             <span class="tk-meta">{{ holidayTrack.subline }}</span>
@@ -430,13 +430,23 @@ onMounted(() => {
       const cur = tEl.querySelector('[data-current="true"]');
       if (cur) tEl.scrollLeft = Math.max(0, cur.offsetLeft - tEl.clientWidth / 2 + cur.clientWidth / 2);
     }
-    const hEl = holidayScrollerRef.value;
-    if (hEl) {
-      const focus = hEl.querySelector('[data-focus="true"]');
-      if (focus) hEl.scrollLeft = Math.max(0, focus.offsetLeft - hEl.clientWidth / 2 + focus.clientWidth / 2);
-    }
+    positionHolidayTrack();
   });
 });
+
+/** 当前年还有假期就定位到它，全部过去时直接显示卷轴末尾。 */
+function positionHolidayTrack() {
+  const scroller = holidayScrollerRef.value;
+  if (!scroller) return;
+  const focus = scroller.querySelector('[data-focus="true"]');
+  if (focus) {
+    const viewport = scroller.getBoundingClientRect();
+    const item = focus.getBoundingClientRect();
+    scroller.scrollLeft += item.left + item.width / 2 - viewport.left - viewport.width / 2;
+  } else if (holidayTrack.value.allDone) {
+    scroller.scrollLeft = scroller.scrollWidth;
+  }
+}
 
 onBeforeUnmount(() => {
   if (timer) clearInterval(timer);
@@ -583,7 +593,10 @@ const holidayTrack = computed(() => {
     totalRest: allRestDays.length,
     passedRest,
     totalWork,
-    headline: next ? next.name : `${y} 年法定假期`,
+    allDone: stops.length > 0 && stops.every((stop) => stop.state === 'done'),
+    headline: next
+      ? (next.startKey.startsWith(`${y}-`) ? next.name : `${next.startKey.slice(0, 4)}年${next.name}`)
+      : (stops.length ? '今年假期已结束' : '暂无假期数据'),
     subline: next
       ? next.status === 'ongoing'
         ? `假期中 · 休${next.restCount}天`

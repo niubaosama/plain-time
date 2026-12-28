@@ -31,6 +31,7 @@
   --rest-grad-start: rgba(244, 63, 94, 0.22);
   --rest-grad-end: rgba(251, 113, 133, 0.08);
   --work: #64748b;
+  --work-badge: #96580a;
   --work-soft: rgba(100, 116, 139, 0.13);
   --work-band: rgba(100, 116, 139, 0.08);
   --work-band-hover: rgba(100, 116, 139, 0.14);
@@ -57,6 +58,15 @@
 }
 
 /* 全站可选字体映射（共 6 款：系统默认 + 5 款精选在线字体） */
+/* 文楷正文字体随应用发布，只有使用时才下载，安卓离线也可第一次选中就生效。 */
+@font-face {
+  font-family: 'LXGW WenKai';
+  src: url('../assets/fonts/LXGWWenKai-Regular.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 html[data-site-font='wenkai'] {
   --font-site: 'LXGW WenKai Screen', 'LXGW WenKai', 'Kaiti SC', 'STKaiti', var(--font-sans);
 }
@@ -138,6 +148,7 @@ html[data-theme='dark'] {
   --rest-grad-start: rgba(251, 113, 133, 0.3);
   --rest-grad-end: rgba(244, 63, 94, 0.12);
   --work: #cbd5e1;
+  --work-badge: #99570a;
   --work-soft: rgba(148, 163, 184, 0.18);
   --work-band: rgba(148, 163, 184, 0.11);
   --work-band-hover: rgba(148, 163, 184, 0.18);

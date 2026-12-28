@@ -406,14 +406,14 @@ export function getMonthWorkStats(year, month, refTodayKey = dateToKey(new Date(
   const holidayMap = new Map();
 
   for (let d = 1; d <= daysInMonth; d++) {
-    const info = getDayInfo(year, month, d);
+    const info = getMiniDayInfo(year, month, d);
     const isPassed = info.dateKey <= refTodayKey;
 
     if (info.badge === 'rest') {
       restDays += 1;
       statutoryRestDays += 1;
       if (isPassed) restDaysPassed += 1;
-      const hName = info.statutoryName || '法定假';
+      const hName = getStatutoryInfo(info.dateKey).holidayName || '法定假';
       if (!holidayMap.has(hName)) {
         holidayMap.set(hName, { name: hName, days: [] });
       }
@@ -583,22 +583,20 @@ const yearTermsCache = new Map();
 export function getYearSolarTerms(year) {
   if (yearTermsCache.has(year)) return yearTermsCache.get(year);
 
-  const list = [];
-  const cursor = new Date(year, 0, 1);
-  while (cursor.getFullYear() === year) {
-    const info = getDayInfo(cursor.getFullYear(), cursor.getMonth() + 1, cursor.getDate());
-    if (info.solarTerm) {
-      list.push({
-        dateKey: info.dateKey,
-        name: info.solarTerm,
-        season: SOLAR_TERM_SEASON[info.solarTerm] || '春',
-        poetic: SOLAR_TERM_POETIC[info.solarTerm] || '',
-        lunarText: `${info.lunarMonthName}${info.lunarDayName}`,
-        weekdayCn: info.weekdayCn,
-      });
-    }
-    cursor.setDate(cursor.getDate() + 1);
-  }
+  // 节气表含相邻年份的边界，先按公历年筛选，再计算当日详情。
+  const table = Solar.fromYmd(year, 6, 15).getLunar().getJieQiTable();
+  const list = Object.values(table)
+    .filter((solar) => solar.getYear() === year)
+    .map((solar) => getDayInfo(year, solar.getMonth(), solar.getDay()))
+    .sort((a, b) => a.dateKey.localeCompare(b.dateKey))
+    .map((info) => ({
+      dateKey: info.dateKey,
+      name: info.solarTerm,
+      season: SOLAR_TERM_SEASON[info.solarTerm] || '春',
+      poetic: SOLAR_TERM_POETIC[info.solarTerm] || '',
+      lunarText: `${info.lunarMonthName}${info.lunarDayName}`,
+      weekdayCn: info.weekdayCn,
+    }));
 
   yearTermsCache.set(year, list);
   return list;
@@ -609,18 +607,13 @@ export function getYearSolarTerms(year) {
  */
 export function getCurrentSolarTermProgress(baseKey) {
   const y = parseDateKey(baseKey).getFullYear();
-  const terms = [...getYearSolarTerms(y - 1), ...getYearSolarTerms(y), ...getYearSolarTerms(y + 1)];
-  let current = terms[0];
-  let next = terms[terms.length - 1];
-
-  for (let i = 0; i < terms.length; i++) {
-    if (terms[i].dateKey <= baseKey) {
-      current = terms[i];
-    } else {
-      next = terms[i];
-      break;
-    }
-  }
+  const terms = getYearSolarTerms(y);
+  const nextIndex = terms.findIndex((term) => term.dateKey > baseKey);
+  // 只有在小寒前或冬至后，才需要读取相邻年份的节气表。
+  const lastInYear = nextIndex === -1 ? terms.length - 1 : nextIndex - 1;
+  const prevYearTerms = nextIndex === 0 ? getYearSolarTerms(y - 1) : [];
+  const current = terms[lastInYear] ?? prevYearTerms[prevYearTerms.length - 1];
+  const next = nextIndex === -1 ? getYearSolarTerms(y + 1)[0] : terms[nextIndex];
 
   return {
     current,

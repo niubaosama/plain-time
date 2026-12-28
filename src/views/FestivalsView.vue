@@ -27,7 +27,7 @@
     <!-- 顶部切换与持久化过滤栏 -->
     <div class="fest-bar">
       <GlassSegmented
-        v-model="store.festivalTab"
+        v-model="festivalTab"
         :options="[
           { label: '法定节假日', value: 'holidays' },
           { label: '二十四节气', value: 'terms' },
@@ -48,7 +48,7 @@
     </div>
 
     <!-- 法定节假日：低饱和莫兰迪多色 + 严格等高 + 补班同行标示 + 无多余角落图标与对勾 -->
-    <template v-if="store.festivalTab === 'holidays'">
+    <template v-if="festivalTab === 'holidays'">
       <div v-if="allHolidays.length === 0" class="glass-card empty-state">
         暂未收录 {{ store.viewYear }} 年放假安排
       </div>
@@ -144,6 +144,11 @@ import { jumpToCalendarDate, openYmModal, store, todayKey, updatePrefs } from '.
 
 const todayYear = Number(todayKey.split('-')[0]);
 const showPast = computed(() => Boolean(store.prefs.showPastFestivals));
+// 记住上次看的标签页，与“全年”过滤偏好一起保存。
+const festivalTab = computed({
+  get: () => store.prefs.festivalTab === 'terms' ? 'terms' : 'holidays',
+  set: (value) => updatePrefs({ festivalTab: value }),
+});
 
 function toggleShowPast() {
   updatePrefs({ showPastFestivals: !showPast.value });

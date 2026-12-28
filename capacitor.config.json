@@ -3,18 +3,12 @@
   "appName": "日历",
   "webDir": "dist",
   "android": {
-    "backgroundColor": "#eef3fb",
     "allowMixedContent": true
   },
   "plugins": {
-    "SplashScreen": {
-      "launchShowDuration": 0,
-      "launchAutoHide": true
-    },
     "StatusBar": {
       "overlaysWebView": false,
-      "style": "LIGHT",
-      "backgroundColor": "#eef3fb"
+      "style": "DEFAULT"
     }
   }
 }

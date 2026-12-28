@@ -16,9 +16,8 @@ import {
   toggleCountdownPin,
 } from '../lib/storage.js';
 
-// 按需懒加载的在线字体映射（5 款精选字体：霞鹜文楷走 jsDelivr 屏幕分片版，解决 Google Fonts 404 不生效问题）
+// 在线字体按需加载，随应用打包的霞鹜文楷由样式表直接加载。
 const FONT_STYLESHEET_URLS = {
-  wenkai: 'https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/style.css',
   'noto-sans': 'https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&display=swap',
   'noto-serif': 'https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap',
   xiaowei: 'https://fonts.googleapis.com/css2?family=ZCOOL+XiaoWei&display=swap',
@@ -27,13 +26,18 @@ const FONT_STYLESHEET_URLS = {
 const loadedFonts = new Set();
 let systemThemeBound = false;
 
-function ensureGoogleFont(fontKey) {
+/** 添加在线字体样式表，下载失败后允许再次选用。 */
+function ensureOnlineFont(fontKey) {
   const href = FONT_STYLESHEET_URLS[fontKey];
   if (!href || loadedFonts.has(fontKey) || typeof document === 'undefined') return;
   loadedFonts.add(fontKey);
   const link = document.createElement('link');
   link.rel = 'stylesheet';
   link.href = href;
+  link.addEventListener('error', () => {
+    loadedFonts.delete(fontKey);
+    link.remove();
+  }, { once: true });
   document.head.appendChild(link);
 }
 
@@ -56,7 +60,6 @@ export const store = reactive({
   viewYear: todayDate.getFullYear(),
   viewMonth: todayDate.getMonth() + 1,
   selectedKey: todayKey,
-  festivalTab: 'holidays', // 'holidays' | 'terms'
   timeTab: initialPrefs.defaultRoute === 'countdown' ? 'countdown' : 'overview', // 'overview'(时光) | 'countdown'(倒数)
   ymModalOpen: false,
   ymModalMode: 'ym', // 'ym'(选年月) | 'year'(纯选年)
@@ -107,7 +110,7 @@ export function applyAppearance() {
   root.dataset.textSize = store.prefs.textSize || 'standard';
   root.dataset.motion = store.prefs.motion || 'standard';
 
-  ensureGoogleFont(store.prefs.siteFont);
+  ensureOnlineFont(store.prefs.siteFont);
 
   const meta = document.getElementById('meta-theme-color');
   if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0a0d16' : '#eef3fb');

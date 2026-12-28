@@ -67,8 +67,8 @@
       @touchend.passive="onNavTouchEnd"
       @touchcancel.passive="navTouchStart = null"
     >
-      <Transition :name="effectiveRouteTransition" mode="out-in">
-        <component :is="activeComponent" :key="store.route" />
+      <Transition :name="effectiveRouteTransition">
+        <component :is="activeComponent" :key="displayedRoute" />
       </Transition>
     </main>
 
@@ -166,11 +166,14 @@ import {
   toggleTheme,
 } from './stores/appStore.js';
 import CalendarView from './views/CalendarView.vue';
-// 非首屏视图异步懒加载，缩短安卓 WebView 冷启动首帧时间
-const YearView = defineAsyncComponent(() => import('./views/YearView.vue'));
-const FestivalsView = defineAsyncComponent(() => import('./views/FestivalsView.vue'));
-const TimeView = defineAsyncComponent(() => import('./views/TimeView.vue'));
-const ToolsView = defineAsyncComponent(() => import('./views/ToolsView.vue'));
+// 等首屏绘制后再预取其他菜单，第一次切换也能直接进入。
+const pageLoaders = [
+  () => import('./views/YearView.vue'),
+  () => import('./views/FestivalsView.vue'),
+  () => import('./views/TimeView.vue'),
+  () => import('./views/ToolsView.vue'),
+];
+const [YearView, FestivalsView, TimeView, ToolsView] = pageLoaders.map((loader) => defineAsyncComponent(loader));
 import YmPickerModal from './components/ui/YmPickerModal.vue';
 import SettingsDrawer from './components/ui/SettingsDrawer.vue';
 import GlassToast from './components/ui/GlassToast.vue';
@@ -184,8 +187,17 @@ const navItems = [
   { id: 'tools', label: '工具', icon: Wrench, component: ToolsView },
 ];
 
+// 第一次进尚未加载的菜单时，旧内容保留到新页面准备好。
+const displayedRoute = ref(store.route);
+watch(() => store.route, async (route) => {
+  const index = navItems.findIndex((item) => item.id === route);
+  const load = pageLoaders[index - 1];
+  if (load) await load().catch(() => {});
+  if (store.route === route) displayedRoute.value = route;
+});
+
 const activeComponent = computed(
-  () => (navItems.find((n) => n.id === store.route) || navItems[0]).component
+  () => (navItems.find((n) => n.id === displayedRoute.value) || navItems[0]).component
 );
 
 const activeNavIndex = computed(() =>
@@ -437,6 +449,12 @@ watch(
 onMounted(() => {
   applyAppearance();
   window.addEventListener('keydown', onKeydown);
+  const preloadPages = () => pageLoaders.forEach((load) => load().catch(() => {}));
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(preloadPages, { timeout: 500 });
+  } else {
+    setTimeout(preloadPages, 160);
+  }
 });
 
 onBeforeUnmount(() => {
@@ -463,6 +481,7 @@ onBeforeUnmount(() => {
 
 /* 手机端原生独立滚动视口：top 留白交由内部页面与悬浮胶囊顶栏处理，彻底消除吸顶上方露脑门与横线断层 */
 .page-viewport {
+  position: relative;
   flex: 1;
   min-height: 0;
   width: 100%;
@@ -473,6 +492,13 @@ onBeforeUnmount(() => {
   overscroll-behavior: none;
   -webkit-overflow-scrolling: touch;
   padding: 0 14px calc(86px + env(safe-area-inset-bottom));
+}
+
+/* 入场和退场同时绘制，缩短切换并填住中间一帧。 */
+.page-viewport > :is([class*='route-'][class*='-leave-active']) {
+  position: absolute;
+  inset-inline: 14px;
+  pointer-events: none;
 }
 
 /* 手机端分离式悬浮 Dock：精致等高同曲率主胶囊 + 右侧柔和方圆设置钮 */
@@ -818,6 +844,10 @@ html[data-theme='dark'] .mobile-settings-dock {
     max-width: 1180px;
     overflow: visible;
     padding: 24px 24px 44px;
+  }
+
+  .page-viewport > :is([class*='route-'][class*='-leave-active']) {
+    inset-inline: 24px;
   }
 }
 </style>

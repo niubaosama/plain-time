@@ -5,6 +5,7 @@ import { dateToKey, diffDays, formatDateKey, parseDateKey } from './calendarEngi
 
 const PREFS_KEY = 'cal_app_prefs_v2';
 const COUNTDOWNS_KEY = 'cal_app_countdowns_v1';
+const TOOL_INPUTS_KEY = 'cal_app_tool_inputs_v1';
 
 // 默认外观与功能偏好
 export const DEFAULT_PREFS = {
@@ -23,6 +24,8 @@ export const DEFAULT_PREFS = {
   showHolidayBadge: true,
   showAlmanac: false, // 是否展示黄历宜忌（默认关闭，用户可按需开启）
   showPastFestivals: false, // 假期与节气页是否记住“显示全年”状态
+  festivalTab: 'holidays', // 记住法定节假日或二十四节气标签
+  yearMonthOrder: 'asc', // 年历月份的显示顺序
   // 月历背景数字水印微调参数（方便用户在设置中实时调校）
   watermarkEnabled: true,
   watermarkWeight: 500, // 字重 200~800
@@ -72,6 +75,25 @@ export function resetPrefs() {
     // 忽略无痕模式等存储异常
   }
   return next;
+}
+
+/** 读取上次确认的工具输入，旧版本没有记录时由工具页给默认值。 */
+export function loadToolInputs() {
+  try {
+    const data = JSON.parse(localStorage.getItem(TOOL_INPUTS_KEY));
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+  } catch {
+    return {};
+  }
+}
+
+/** 本地保存工具输入，留住其他工具已有的设置。 */
+export function saveToolInputs(partial) {
+  try {
+    localStorage.setItem(TOOL_INPUTS_KEY, JSON.stringify({ ...loadToolInputs(), ...partial }));
+  } catch {
+    // 无痕模式或存储不可写时，仍可使用当前页面的值。
+  }
 }
 
 /**
@@ -196,15 +218,16 @@ export function getCountdownsOnDate(dateKey, list = loadCountdowns()) {
 }
 
 /**
- * 导出全部本地数据（设置 + 倒数日）为 JSON 字符串，方便备份迁移
+ * 导出设置、倒数日和已保存的工具输入。
  */
 export function exportBackupJson() {
   return JSON.stringify(
     {
-      version: 2,
+      version: 3,
       exportedAt: dateToKey(new Date()),
       prefs: loadPrefs(),
       countdowns: loadCountdowns(),
+      toolInputs: loadToolInputs(),
     },
     null,
     2
@@ -219,4 +242,7 @@ export function importBackupJson(jsonText) {
   if (!data || typeof data !== 'object') throw new Error('无效的备份文件');
   if (data.prefs && typeof data.prefs === 'object') savePrefs(data.prefs);
   if (Array.isArray(data.countdowns)) saveCountdowns(data.countdowns);
+  if (data.toolInputs && typeof data.toolInputs === 'object' && !Array.isArray(data.toolInputs)) {
+    saveToolInputs(data.toolInputs);
+  }
 }

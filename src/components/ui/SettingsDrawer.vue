@@ -397,7 +397,7 @@
                       <span class="sd-icon-badge"><Download :size="15" :stroke-width="1.9" /></span>
                       <div>
                         <div class="sd-label">备份与恢复</div>
-                        <p class="sd-desc">导出或导入倒数日与配置</p>
+                        <p class="sd-desc">导出或导入设置、倒数日和工具记录</p>
                       </div>
                     </div>
                     <div class="sd-btn-group">

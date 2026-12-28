@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 深色系统下，冷启动和窗口恢复采用日历深色底。 -->
+    <color name="splash_bg">@color/surface_dark</color>
+</resources>

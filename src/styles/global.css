@@ -421,13 +421,13 @@ html[data-theme='dark'] .glass-card {
   }
 }
 
-/* ==================== 4 套主页面切换过渡动效（紧凑干脆 180ms/95ms，无小数 scale，文字全程锐利） ==================== */
+/* ==================== 4 套主页面切换过渡动效（较短入场，退场同步） ==================== */
 /* 1. 微浮涌现（默认）：轻盈短距浮起，极简通透 */
 .route-float-enter-active {
-  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.115s ease, transform 0.13s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .route-float-leave-active {
-  transition: opacity 0.1s ease, transform 0.1s ease;
+  transition: opacity 0.07s ease, transform 0.07s ease;
 }
 .route-float-enter-from {
   opacity: 0;
@@ -441,15 +441,15 @@ html[data-theme='dark'] .glass-card {
 /* 2. 丝滑推移：按点击方向自动左右推移，活人感更强 */
 .route-slide-next-enter-active,
 .route-slide-prev-enter-active {
-  transition: opacity 0.17s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.11s ease, transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .route-slide-next-leave-active,
 .route-slide-prev-leave-active {
-  transition: opacity 0.095s ease, transform 0.095s ease;
+  transition: opacity 0.07s ease, transform 0.07s ease;
 }
 .route-slide-next-enter-from {
   opacity: 0;
-  transform: translate3d(22px, 0, 0);
+  transform: translate3d(14px, 0, 0);
 }
 .route-slide-next-leave-to {
   opacity: 0;
@@ -457,7 +457,7 @@ html[data-theme='dark'] .glass-card {
 }
 .route-slide-prev-enter-from {
   opacity: 0;
-  transform: translate3d(-22px, 0, 0);
+  transform: translate3d(-14px, 0, 0);
 }
 .route-slide-prev-leave-to {
   opacity: 0;
@@ -466,10 +466,10 @@ html[data-theme='dark'] .glass-card {
 
 /* 3. 轻盈淡入：纯粹呼吸渐变，零位移干扰 */
 .route-fade-enter-active {
-  transition: opacity 0.17s ease;
+  transition: opacity 0.11s ease;
 }
 .route-fade-leave-active {
-  transition: opacity 0.1s ease;
+  transition: opacity 0.07s ease;
 }
 .route-fade-enter-from,
 .route-fade-leave-to {
@@ -478,10 +478,10 @@ html[data-theme='dark'] .glass-card {
 
 /* 4. 柔焦溶入：轻度毛玻璃景深定焦 */
 .route-blur-enter-active {
-  transition: opacity 0.19s ease, filter 0.19s ease;
+  transition: opacity 0.12s ease, filter 0.12s ease;
 }
 .route-blur-leave-active {
-  transition: opacity 0.1s ease, filter 0.1s ease;
+  transition: opacity 0.07s ease, filter 0.07s ease;
 }
 .route-blur-enter-from,
 .route-blur-leave-to {
@@ -492,7 +492,7 @@ html[data-theme='dark'] .glass-card {
 /* 手机端左右滑动切换主菜单时的方向感知过渡 */
 .route-left-enter-active,
 .route-right-enter-active {
-  transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.12s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .route-left-leave-active,
@@ -502,7 +502,7 @@ html[data-theme='dark'] .glass-card {
 
 .route-left-enter-from {
   opacity: 0;
-  transform: translateX(22px);
+  transform: translateX(14px);
 }
 
 .route-left-leave-to {
@@ -512,7 +512,7 @@ html[data-theme='dark'] .glass-card {
 
 .route-right-enter-from {
   opacity: 0;
-  transform: translateX(-22px);
+  transform: translateX(-14px);
 }
 
 .route-right-leave-to {

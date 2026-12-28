@@ -41,7 +41,7 @@
     </header>
 
     <div class="cal-grid-layout">
-      <!-- 左侧/主体：真·跟手物理滑动 3 月连体轨道（上下垂直列表 / 左右水平列表 + 1号正上方月份标注） -->
+      <!-- 月历主体支持连续上下或左右拖动，竖向滑动时显示跨月标题。 -->
       <section class="glass-card cal-board" aria-label="日历面板" @wheel="onWheel">
         <div
           class="weekdays-row"
@@ -72,18 +72,19 @@
             {{ String(store.viewMonth).padStart(2, '0') }}
           </span>
 
-          <!-- 三月连体跟手轨道：[上月, 本月, 下月]，手指拖到哪跟到哪，松手弹性吸附定格 -->
+          <!-- 拖动时补齐相邻月份，越过整月后连续接上下一个月 -->
           <div
             class="month-track"
             :class="[`is-${swipeDir}`, { 'is-snapping': isSnapping }]"
             :style="trackStyle"
           >
             <div
-              v-for="pane in threeMonthPanes"
+              v-for="pane in monthPanes"
               :key="pane.key"
               class="month-pane"
               role="grid"
               :aria-label="`${pane.year}年${pane.month}月`"
+              :inert="pane.key !== activePaneKey"
             >
               <!-- 仅在上下滑动模式下于 1 号正上方独立占位显示纯文字「X月」，绝不遮挡 1 号数字；左右翻页不显示 -->
               <div
@@ -398,7 +399,7 @@
 /**
  * 页面 1：月历主页（融合「轻日历」单页 6 周桌面 / 智能 5-6 周手机网格、零冷却连续滚轮与方向翻页动效）
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import {
   ArrowLeftRight,
   ArrowUpDown,
@@ -415,7 +416,6 @@ import {
   getCurrentSolarTermProgress,
   getDayInfo,
   getIsoWeekNumber,
-  getMonthGrid,
   getMonthWorkStats,
   getNextStatutoryHoliday,
   parseDateKey,
@@ -480,88 +480,82 @@ const watermarkStyle = computed(() => {
   };
 });
 
-// ==================== 真·跟手物理滑动 3 月连体轨道（上下垂直列表 / 左右水平列表） ====================
+// 首屏只渲染当月，开始拖动后保留前后各两个月，越过整月即可连续接上。
 const stageRef = ref(null);
+const expandedTrack = ref(false);
+const offsets = computed(() => expandedTrack.value ? [-2, -1, 0, 1, 2] : [0]);
 const dragOffset = ref(0);
 const isSnapping = ref(false);
-const snapTarget = ref(0); // 0=停在中间(-100%), -1=滑向上月(0%), 1=滑向下月(-200%)
+const snapTarget = ref(0);
+const viewport = window.matchMedia('(min-width: 920px)');
+const desktopTrack = ref(viewport.matches);
 let snapTimer = null;
+let snapOrigin = '';
 
-// 是否处于跟手拖动或弹性吸附中：仅此时展示跨月 1 号正上方的「X月」标注，静止停稳后自动隐藏
-const isMovingTrack = computed(() => Math.abs(dragOffset.value) > 4 || isSnapping.value);
-
-// 当前可见月份的真实行数（4/5/6 行），驱动舞台平滑自适应高度，杜绝 2 月方格被拉长变形
-const activeRowCount = computed(() => {
-  const targetIdx = snapTarget.value === -1 ? 0 : snapTarget.value === 1 ? 2 : 1;
-  const pane = threeMonthPanes.value[targetIdx] || threeMonthPanes.value[1];
-  return pane ? pane.rows.length : 5;
-});
-
-// 计算单个月份块在垂直模式下的精确像素高度（含 36px/40px 舒展月份标题行，与下方节日红底保持 8px 呼吸净距）
-function getVerticalMetrics() {
-  const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 920;
-  return {
-    headH: isDesktop ? 40 : 36,
-    rowH: isDesktop ? 76 : 52,
-    gap: isDesktop ? 8 : 4,
-  };
+/** 屏幕宽度变化时，跟随网格的行高。 */
+function updateTrackSize(e) {
+  desktopTrack.value = e.matches;
 }
 
-function getPaneHeightPx(rowCount) {
-  const { headH, rowH, gap } = getVerticalMetrics();
-  return headH + rowCount * rowH + Math.max(0, rowCount - 1) * gap;
+onMounted(() => viewport.addEventListener('change', updateTrackSize));
+onBeforeUnmount(() => viewport.removeEventListener('change', updateTrackSize));
+
+const isMovingTrack = computed(() => Math.abs(dragOffset.value) > 4 || isSnapping.value);
+const activePaneKey = computed(() => monthPanes.value[offsets.value.indexOf(0)].key);
+const activeRowCount = computed(() => monthPanes.value[offsets.value.indexOf(snapTarget.value)].rows.length);
+const verticalMetrics = computed(() => desktopTrack.value
+  ? { head: 40, row: 76, gap: 8 }
+  : { head: 36, row: 52, gap: 4 }
+);
+
+/** 按实际周数计算每月高度，包括滑动时显示的月份标题。 */
+function paneHeight(offset) {
+  const { head, row, gap } = verticalMetrics.value;
+  const rows = monthPanes.value[offsets.value.indexOf(offset)].rows.length;
+  return head + rows * row + (rows - 1) * gap;
 }
 
 const trackStyle = computed(() => {
+  const leading = offsets.value.filter((offset) => offset < snapTarget.value);
   if (swipeDir.value === 'horizontal') {
-    const basePct = -100 - snapTarget.value * 100;
-    return {
-      transform: `translate3d(calc(${basePct}% + ${dragOffset.value}px), 0, 0)`,
-    };
+    return { transform: `translate3d(calc(${-100 * leading.length}% + ${dragOffset.value}px), 0, 0)` };
   }
-  const { headH } = getVerticalMetrics();
-  const panes = threeMonthPanes.value;
-  const prevH = getPaneHeightPx(panes[0] ? panes[0].rows.length : 5);
-  const curH = getPaneHeightPx(panes[1] ? panes[1].rows.length : 5);
-  // 静止居中时多上移 headH，刚好藏住当前月标题；滑动到上/下月时同样精准对齐该月第一行
-  let baseY = -(prevH + headH);
-  if (snapTarget.value === -1) baseY = -headH;
-  else if (snapTarget.value === 1) baseY = -(prevH + curH + headH);
-  return {
-    transform: `translate3d(0, ${baseY + dragOffset.value}px, 0)`,
-  };
+  const top = leading.reduce((height, offset) => height + paneHeight(offset), verticalMetrics.value.head);
+  return { transform: `translate3d(0, ${dragOffset.value - top}px, 0)` };
 });
 
 function clearSnapTimer() {
-  if (snapTimer) {
-    clearTimeout(snapTimer);
-    snapTimer = null;
-  }
+  clearTimeout(snapTimer);
+  snapTimer = null;
 }
 
-/**
- * 带真·物理滑移吸附的翻月动作（按钮、滚轮、松手拖拽统一走此路径）
- */
-function animateStepMonth(step) {
-  if (!step) return;
+/** 第二次按下前先结算上一次翻月，避免正在吸附的月份回退。 */
+function finishSnap() {
+  clearSnapTimer();
+  const step = snapTarget.value;
+  isSnapping.value = false;
+  snapTarget.value = 0;
+  dragOffset.value = 0;
+  if (step && activePaneKey.value === snapOrigin) shiftMonth(step);
+}
+
+/** 按钮、滚轮和拖动松手统一走吸附。 */
+async function animateStepMonth(step) {
+  if (isSnapping.value) finishSnap();
+  if (!expandedTrack.value) {
+    expandedTrack.value = true;
+    await nextTick();
+  }
   if (Math.abs(step) > 1 || store.prefs.motion === 'reduced') {
-    clearSnapTimer();
-    isSnapping.value = false;
-    snapTarget.value = 0;
     dragOffset.value = 0;
-    shiftMonth(step);
+    if (step) shiftMonth(step);
     return;
   }
-  clearSnapTimer();
-  isSnapping.value = true;
+  snapOrigin = activePaneKey.value;
+  snapTarget.value = step;
   dragOffset.value = 0;
-  snapTarget.value = step > 0 ? 1 : -1;
-  snapTimer = setTimeout(() => {
-    isSnapping.value = false;
-    snapTarget.value = 0;
-    dragOffset.value = 0;
-    shiftMonth(step);
-  }, 240);
+  isSnapping.value = true;
+  snapTimer = setTimeout(finishSnap, 240);
 }
 
 // 零冷却动量累加滚轮：连续滚多格瞬间跟上
@@ -595,138 +589,98 @@ function onWheel(e) {
   }
 }
 
-// 手机触摸 + 电脑鼠标实时跟手拖拽
-let touchStart = null;
-let mouseStart = null;
+// 鼠标和触摸共用拖动状态，只翻动当前选定的方向。
+let drag = null;
 let suppressClickUntil = 0;
 
+/** 记录本轮拖动起点与最后一次指针坐标。 */
+function startDrag(point) {
+  if (isSnapping.value) finishSnap();
+  expandedTrack.value = true;
+  const vertical = swipeDir.value === 'vertical';
+  const primary = vertical ? point.clientY : point.clientX;
+  const secondary = vertical ? point.clientX : point.clientY;
+  drag = { primary, secondary, last: primary, locked: false, time: performance.now() };
+}
+
+/** 越过整月时更新轨道中心，并保留指尖已滑出的剩余距离。 */
+function moveDrag(point) {
+  if (!drag) return false;
+  const vertical = swipeDir.value === 'vertical';
+  const position = vertical ? point.clientY : point.clientX;
+  const primary = Math.abs(position - drag.primary);
+  const secondary = Math.abs((vertical ? point.clientX : point.clientY) - drag.secondary);
+  if (!drag.locked) {
+    if (primary > 8 && primary > secondary * 1.08) drag.locked = true;
+    else {
+      if (secondary > 14 && secondary > primary * 1.15) drag = null;
+      return false;
+    }
+  }
+
+  let offset = dragOffset.value + position - drag.last;
+  drag.last = position;
+  const step = offset < 0 ? 1 : -1;
+  const trackWidth = vertical ? 0 : stageRef.value.querySelector('.month-track').offsetWidth;
+  let distance = vertical ? paneHeight(step > 0 ? 0 : -1) : trackWidth;
+  while (distance > 0 && Math.abs(offset) >= distance) {
+    shiftMonth(step);
+    offset += step * distance;
+    distance = vertical ? paneHeight(step > 0 ? 0 : -1) : trackWidth;
+  }
+  dragOffset.value = offset;
+  return true;
+}
+
+/** 松手时只处理余下的位移，已经越过的整月已就位。 */
+function endDrag(cancelled = false) {
+  const start = drag;
+  drag = null;
+  if (!start?.locked) return false;
+  suppressClickUntil = Date.now() + 260;
+  const offset = dragOffset.value;
+  const distance = Math.abs(offset);
+  const elapsed = Math.max(16, performance.now() - start.time);
+  const advance = !cancelled && (distance > 42 || (distance > 20 && distance / elapsed > 0.32));
+  if (offset) animateStepMonth(advance ? (offset < 0 ? 1 : -1) : 0);
+  return true;
+}
+
 function onMouseDown(e) {
-  if (e.button !== 0) return;
-  clearSnapTimer();
-  isSnapping.value = false;
-  snapTarget.value = 0;
-  mouseStart = { x: e.clientX, y: e.clientY, locked: false, time: performance.now() };
+  if (e.button !== 0 || e.sourceCapabilities?.firesTouchEvents) return;
+  startDrag(e);
   window.addEventListener('mousemove', onMouseMove);
   window.addEventListener('mouseup', onMouseUp);
 }
 
 function onMouseMove(e) {
-  if (!mouseStart) return;
-  const dx = e.clientX - mouseStart.x;
-  const dy = e.clientY - mouseStart.y;
-  const useVertical = swipeDir.value === 'vertical';
-  const primary = useVertical ? dy : dx;
-  const secondary = useVertical ? dx : dy;
-  if (!mouseStart.locked && Math.abs(primary) > 6 && Math.abs(primary) > Math.abs(secondary) * 1.1) {
-    mouseStart.locked = true;
-  }
-  if (mouseStart.locked) {
-    dragOffset.value = primary;
-  }
+  moveDrag(e);
 }
 
-function onMouseUp(e) {
+function onMouseUp() {
   window.removeEventListener('mousemove', onMouseMove);
   window.removeEventListener('mouseup', onMouseUp);
-  if (!mouseStart) return;
-  const start = mouseStart;
-  mouseStart = null;
-  if (!start.locked) {
-    dragOffset.value = 0;
-    return;
-  }
-  suppressClickUntil = Date.now() + 260;
-  const primary = swipeDir.value === 'vertical' ? e.clientY - start.y : e.clientX - start.x;
-  const dt = Math.max(16, performance.now() - start.time);
-  const velocity = Math.abs(primary) / dt;
-  if (Math.abs(primary) > 46 || (Math.abs(primary) > 22 && velocity > 0.35)) {
-    animateStepMonth(primary < 0 ? 1 : -1);
-  } else {
-    isSnapping.value = true;
-    dragOffset.value = 0;
-    snapTimer = setTimeout(() => {
-      isSnapping.value = false;
-    }, 220);
-  }
+  endDrag();
 }
 
 function onTouchStart(e) {
   if (e.touches.length !== 1) return;
-  if (swipeDir.value === 'horizontal') {
-    e.stopPropagation();
-  }
-  clearSnapTimer();
-  isSnapping.value = false;
-  snapTarget.value = 0;
-  const t = e.touches[0];
-  touchStart = { x: t.clientX, y: t.clientY, locked: false, time: performance.now() };
+  if (swipeDir.value === 'horizontal') e.stopPropagation();
+  startDrag(e.touches[0]);
 }
 
 function onTouchMove(e) {
-  if (!touchStart || e.touches.length !== 1) return;
-  const t = e.touches[0];
-  const dx = t.clientX - touchStart.x;
-  const dy = t.clientY - touchStart.y;
-  const useVertical = swipeDir.value === 'vertical';
-  const primary = useVertical ? dy : dx;
-  const secondary = useVertical ? dx : dy;
-
-  if (!touchStart.locked) {
-    if (Math.abs(primary) > 8 && Math.abs(primary) > Math.abs(secondary) * 1.08) {
-      touchStart.locked = true;
-    } else if (Math.abs(secondary) > 14 && Math.abs(secondary) > Math.abs(primary) * 1.15) {
-      // 垂直模式下左右滑放行给外层 App.vue 切主菜单
-      touchStart = null;
-      return;
-    }
-  }
-  if (touchStart && touchStart.locked) {
-    e.stopPropagation();
-    if (e.cancelable) e.preventDefault();
-    dragOffset.value = primary;
-  }
+  if (e.touches.length !== 1 || !moveDrag(e.touches[0])) return;
+  e.stopPropagation();
+  if (e.cancelable) e.preventDefault();
 }
 
 function onTouchEnd(e) {
-  if (!touchStart) return;
-  const start = touchStart;
-  touchStart = null;
-  if (swipeDir.value === 'horizontal') {
-    e.stopPropagation();
-  }
-  if (!start.locked) {
-    dragOffset.value = 0;
-    return;
-  }
-  e.stopPropagation();
-  suppressClickUntil = Date.now() + 260;
-  const t = e.changedTouches && e.changedTouches[0];
-  const primary = t
-    ? swipeDir.value === 'vertical'
-      ? t.clientY - start.y
-      : t.clientX - start.x
-    : dragOffset.value;
-  const dt = Math.max(16, performance.now() - start.time);
-  const velocity = Math.abs(primary) / dt;
-
-  if (Math.abs(primary) > 42 || (Math.abs(primary) > 20 && velocity > 0.32)) {
-    animateStepMonth(primary < 0 ? 1 : -1);
-  } else {
-    isSnapping.value = true;
-    dragOffset.value = 0;
-    snapTimer = setTimeout(() => {
-      isSnapping.value = false;
-    }, 220);
-  }
+  if (endDrag() || swipeDir.value === 'horizontal') e.stopPropagation();
 }
 
 function onTouchCancel() {
-  touchStart = null;
-  isSnapping.value = true;
-  dragOffset.value = 0;
-  snapTimer = setTimeout(() => {
-    isSnapping.value = false;
-  }, 200);
+  endDrag(true);
 }
 
 function onCellClick(cell) {
@@ -775,7 +729,13 @@ function buildMonthPane(year, month) {
     const hasCountdown = cds.length > 0;
 
     flat[firstOffset + d - 1] = {
-      ...cell,
+      dateKey: cell.dateKey,
+      year: cell.year,
+      month: cell.month,
+      day: cell.day,
+      isWeekend: cell.isWeekend,
+      badge: cell.badge,
+      lunarFullText: cell.lunarFullText,
       subText,
       subClass,
       cornerBadge,
@@ -811,16 +771,11 @@ function buildMonthPane(year, month) {
   };
 }
 
-// 三月连体数据：[上月, 本月, 下月]
-const threeMonthPanes = computed(() => {
-  const prevD = new Date(store.viewYear, store.viewMonth - 2, 1);
-  const nextD = new Date(store.viewYear, store.viewMonth, 1);
-  return [
-    buildMonthPane(prevD.getFullYear(), prevD.getMonth() + 1),
-    buildMonthPane(store.viewYear, store.viewMonth),
-    buildMonthPane(nextD.getFullYear(), nextD.getMonth() + 1),
-  ];
-});
+// 用公历年月作为键，跨年拖动时也能复用轨道上的月份。
+const monthPanes = computed(() => offsets.value.map((offset) => {
+  const month = new Date(store.viewYear, store.viewMonth - 1 + offset, 1);
+  return buildMonthPane(month.getFullYear(), month.getMonth() + 1);
+}));
 
 const midInfo = computed(() => getDayInfo(store.viewYear, store.viewMonth, 15));
 
@@ -1067,7 +1022,7 @@ function goNextHoliday() {
   cursor: grabbing;
 }
 
-/* 三月连体真跟手物理轨道：水平并排或垂直堆叠 */
+/* 月历轨道支持水平并排或垂直堆叠。 */
 .month-track {
   position: relative;
   z-index: 1;
@@ -1440,7 +1395,7 @@ function goNextHoliday() {
 }
 
 .corner-badge.is-work-badge {
-  background: var(--work);
+  background: var(--work-badge);
 }
 
 .corner-badge.is-today-badge {

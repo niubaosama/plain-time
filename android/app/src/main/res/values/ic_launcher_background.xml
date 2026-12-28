@@ -3,6 +3,8 @@
     <color name="colorPrimary">#6366F1</color>
     <color name="colorPrimaryDark">#4F46E5</color>
     <color name="colorAccent">#6366F1</color>
-    <color name="ic_launcher_background">#6366F1</color>
-    <color name="splash_bg">#EEF3FB</color>
+    <color name="ic_launcher_background">#FFFFFF</color>
+    <color name="surface_light">#EEF3FB</color>
+    <color name="surface_dark">#0A0D16</color>
+    <color name="splash_bg">@color/surface_light</color>
 </resources>

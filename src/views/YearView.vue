@@ -6,6 +6,16 @@
           <span class="cal-ym-text">{{ store.viewYear }}年</span>
         </button>
       </div>
+      <button
+        class="soft-btn year-order-btn"
+        type="button"
+        :aria-label="`当前${orderLabel}，切换月份顺序`"
+        :aria-pressed="descending"
+        @click="toggleMonthOrder"
+      >
+        <ArrowDownUp :size="15" aria-hidden="true" />
+        {{ orderLabel }}
+      </button>
       <div class="header-actions desktop-header-actions">
         <button class="icon-circle-btn" type="button" aria-label="上一年" @click="onShiftYear(-1, 'horizontal')">
           <ChevronLeft :size="18" :stroke-width="2" />
@@ -90,14 +100,21 @@
  * 支持连休一体化渐变色带、鼠标滚轮与跟手拖拽、手机触摸滑动切换年份
  */
 import { computed, onBeforeUnmount, ref } from 'vue';
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-vue-next';
+import { ArrowDownUp, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import { dateToKey, getDayInfo, getMiniDayInfo, getYearHolidays } from '../lib/calendarEngine.js';
-import { jumpToCalendarDate, openYmModal, store, todayKey } from '../stores/appStore.js';
+import { jumpToCalendarDate, openYmModal, store, todayKey, updatePrefs } from '../stores/appStore.js';
 
 const todayYear = Number(todayKey.split('-')[0]);
 const todayMonth = Number(todayKey.split('-')[1]);
 
 const slideTransitionName = ref('month-next');
+const descending = computed(() => store.prefs.yearMonthOrder === 'desc');
+const orderLabel = computed(() => descending.value ? '倒序' : '正序');
+
+/** 切换年历月份的排列顺序，并保存到下次打开。 */
+function toggleMonthOrder() {
+  updatePrefs({ yearMonthOrder: descending.value ? 'asc' : 'desc' });
+}
 
 function onShiftYear(step, axis = 'horizontal') {
   const next = Math.max(1950, Math.min(2099, store.viewYear + step));
@@ -261,7 +278,7 @@ const weekHeads = computed(() =>
 /**
  * 构建 12 个月数据，并为同一行内的连续法定休假日计算一体化渐变色带位置
  */
-const months = computed(() => {
+const monthSummaries = computed(() => {
   const year = store.viewYear;
   const weekStart = store.prefs.weekStart;
   const holidays = getYearHolidays(year);
@@ -342,6 +359,9 @@ const months = computed(() => {
   });
 });
 
+// 只调整展示顺序，保留每个月原有的数据和星期排列。
+const months = computed(() => descending.value ? [...monthSummaries.value].reverse() : monthSummaries.value);
+
 function onMonthClick(month) {
   if (suppressClick) return;
   jumpToCalendarDate(dateToKey(new Date(store.viewYear, month - 1, 1)));
@@ -349,6 +369,13 @@ function onMonthClick(month) {
 </script>
 
 <style scoped>
+.year-order-btn {
+  gap: 6px;
+  margin-inline-start: auto;
+  pointer-events: auto;
+  white-space: nowrap;
+}
+
 .cal-ym-btn {
   display: inline-flex;
   align-items: center;

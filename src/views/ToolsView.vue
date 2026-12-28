@@ -70,20 +70,37 @@
       </div>
 
       <div class="zodiac-grid">
-        <div
+        <button
           v-for="z in ZODIAC_LIST"
           :key="z.name"
+          type="button"
           class="zodiac-item"
           :class="{ 'is-current': z.name === currentZodiacName }"
+          aria-haspopup="dialog"
+          @click="openZodiac(z)"
         >
           <span class="zd-symbol" aria-hidden="true">
             <ZodiacIcon :name="z.name" :size="20" />
           </span>
           <span class="zd-name">{{ z.name }}</span>
           <span class="zd-range">{{ z.range }}</span>
-        </div>
+        </button>
       </div>
     </section>
+
+    <GlassModal v-model="zodiacOpen" :title="selectedZodiac?.name ?? ''">
+      <div v-if="selectedZodiac" class="zodiac-details">
+        <div class="zodiac-detail-head">
+          <ZodiacIcon :name="selectedZodiac.name" :size="32" />
+          <span>{{ selectedZodiac.range }} · {{ selectedZodiac.element }}</span>
+        </div>
+        <div class="zodiac-tags">
+          <span v-for="tag in selectedZodiac.tags" :key="tag">{{ tag }}</span>
+        </div>
+        <p>{{ selectedZodiac.description }}</p>
+        <small>星座文化，仅供娱乐</small>
+      </div>
+    </GlassModal>
   </div>
 </template>
 
@@ -91,8 +108,9 @@
 /**
  * 页面 5：实用日历小工具集（单页卡片流：日期间隔 · 年龄与生日 · 十二星座速查）
  */
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import GlassDatePicker from '../components/ui/GlassDatePicker.vue';
+import GlassModal from '../components/ui/GlassModal.vue';
 import GlassRangePicker from '../components/ui/GlassRangePicker.vue';
 import ZodiacIcon from '../components/ui/ZodiacIcon.vue';
 import {
@@ -103,6 +121,7 @@ import {
   parseDateKey,
 } from '../lib/calendarEngine.js';
 import { todayKey } from '../stores/appStore.js';
+import { loadToolInputs, saveToolInputs } from '../lib/storage.js';
 
 const todayDate = parseDateKey(todayKey);
 const todayInfo = getDayInfo(todayDate.getFullYear(), todayDate.getMonth() + 1, todayDate.getDate());
@@ -110,28 +129,50 @@ const currentZodiacName = todayInfo.xingZuo;
 
 // 按月份自然顺序排列的十二星座表
 const ZODIAC_LIST = [
-  { symbol: '♑', name: '摩羯座', range: '12.22-1.19' },
-  { symbol: '♒', name: '水瓶座', range: '1.20-2.18' },
-  { symbol: '♓', name: '双鱼座', range: '2.19-3.20' },
-  { symbol: '♈', name: '白羊座', range: '3.21-4.19' },
-  { symbol: '♉', name: '金牛座', range: '4.20-5.20' },
-  { symbol: '♊', name: '双子座', range: '5.21-6.21' },
-  { symbol: '♋', name: '巨蟹座', range: '6.22-7.22' },
-  { symbol: '♌', name: '狮子座', range: '7.23-8.22' },
-  { symbol: '♍', name: '处女座', range: '8.23-9.22' },
-  { symbol: '♎', name: '天秤座', range: '9.23-10.23' },
-  { symbol: '♏', name: '天蝎座', range: '10.24-11.22' },
-  { symbol: '♐', name: '射手座', range: '11.23-12.21' },
+  { name: '摩羯座', range: '12.22–1.19', element: '土象', tags: ['务实', '耐心', '有计划'], description: '习惯把大目标拆成小步骤，哪怕进展慢，也愿意一步步做完。' },
+  { name: '水瓶座', range: '1.20–2.18', element: '风象', tags: ['独立', '好奇', '有创意'], description: '喜欢从不同角度看同一件事，也乐于尝试别人没考虑过的做法。' },
+  { name: '双鱼座', range: '2.19–3.20', element: '水象', tags: ['细腻', '富想象力', '有同理心'], description: '容易察觉身边人的情绪，也常从音乐、故事和日常小事里获得灵感。' },
+  { name: '白羊座', range: '3.21–4.19', element: '火象', tags: ['直接', '主动', '敢尝试'], description: '有了想法就愿意先试一步，遇到新挑战时很容易被点燃热情。' },
+  { name: '金牛座', range: '4.20–5.20', element: '土象', tags: ['踏实', '稳定', '重视感受'], description: '喜欢按自己的节奏做事，常常格外在意食物、气味和触感这些生活细节。' },
+  { name: '双子座', range: '5.21–6.21', element: '风象', tags: ['机敏', '善交流', '兴趣广'], description: '很容易被新鲜话题吸引，擅长在聊天中把原本不相干的点子连起来。' },
+  { name: '巨蟹座', range: '6.22–7.22', element: '水象', tags: ['体贴', '敏感', '重感情'], description: '记得熟悉的人有哪些小习惯，也乐意为自己珍惜的人留出时间。' },
+  { name: '狮子座', range: '7.23–8.22', element: '火象', tags: ['热情', '大方', '有表现力'], description: '愿意主动活跃气氛，也乐于肯定别人做得好的地方。' },
+  { name: '处女座', range: '8.23–9.22', element: '土象', tags: ['细心', '有条理', '讲实际'], description: '容易发现流程里的小问题，喜欢把东西理顺，让之后每一步都更省力。' },
+  { name: '天秤座', range: '9.23–10.23', element: '风象', tags: ['讲分寸', '善协调', '重审美'], description: '习惯先听听不同意见，再试着找一个彼此都能接受的做法。' },
+  { name: '天蝎座', range: '10.24–11.22', element: '水象', tags: ['专注', '敏锐', '重信任'], description: '对真正感兴趣的事愿意深究，也会花时间观察和建立信任。' },
+  { name: '射手座', range: '11.23–12.21', element: '火象', tags: ['坦率', '乐观', '爱探索'], description: '容易被新的地方和观点吸引，喜欢通过亲身经历打开眼界。' },
 ];
+const selectedZodiac = ref(null);
+const zodiacOpen = ref(false);
+
+/** 点星座卡片时，用同一套弹层展示日期和文化描述。 */
+function openZodiac(zodiac) {
+  selectedZodiac.value = zodiac;
+  zodiacOpen.value = true;
+}
 
 // ==================== 工具 1：日期间隔 ====================
 const defaultEnd = new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate() + 30);
-const diffStartKey = ref(todayKey);
-const diffEndKey = ref(dateToKey(defaultEnd));
+const savedInputs = loadToolInputs();
+const diffStartKey = ref(savedDate(savedInputs.diffStartKey, todayKey));
+const diffEndKey = ref(savedDate(savedInputs.diffEndKey, dateToKey(defaultEnd)));
 const diffResult = computed(() => getRangeWorkSummary(diffStartKey.value, diffEndKey.value));
 
 // ==================== 工具 2：年龄与生日 ====================
-const birthDateKey = ref('2000-01-01');
+const birthDateKey = ref(savedDate(savedInputs.birthDateKey, '2000-01-01'));
+
+/** 只恢复合法日期，避免旧备份里的坏值影响计算器。 */
+function savedDate(value, fallback) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return fallback;
+  return value >= '1900-01-01' && value <= '2100-12-31' && dateToKey(parseDateKey(value)) === value
+    ? value
+    : fallback;
+}
+
+// 日期选择器确认后立即保存，切页或结束进程后都能恢复。
+watch([diffStartKey, diffEndKey, birthDateKey], ([start, end, birth]) => {
+  saveToolInputs({ diffStartKey: start, diffEndKey: end, birthDateKey: birth });
+}, { flush: 'sync' });
 const ageResult = computed(() => {
   const b = parseDateKey(birthDateKey.value);
   const info = getDayInfo(b.getFullYear(), b.getMonth() + 1, b.getDate());
@@ -274,6 +315,8 @@ const ageResult = computed(() => {
 }
 
 .zodiac-item {
+  font: inherit;
+  cursor: pointer;
   padding: 10px 6px 9px;
   border-radius: 14px;
   background: var(--glass-bg-soft);
@@ -283,6 +326,41 @@ const ageResult = computed(() => {
   align-items: center;
   gap: 2px;
   text-align: center;
+}
+
+.zodiac-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.zodiac-details {
+  display: grid;
+  gap: 12px;
+  line-height: 1.6;
+}
+
+.zodiac-detail-head,
+.zodiac-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+}
+
+.zodiac-tags span {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg-soft);
+  font-size: 12px;
+}
+
+.zodiac-details p {
+  margin: 0;
+}
+
+.zodiac-details small {
+  color: var(--ink-3);
 }
 
 .zodiac-item.is-current {
