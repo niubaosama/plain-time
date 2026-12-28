@@ -1,17 +1,17 @@
 {
-  "name": "素时",
-  "short_name": "素时",
-  "description": "现代极简中国日历：农历、二十四节气、法定节假日调休与轻备忘",
+  "name": "日历",
+  "short_name": "日历",
+  "description": "现代极简中国日历：农历、二十四节气、法定节假日调休与倒数日",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#F5F6F8",
-  "theme_color": "#FFFFFF",
+  "background_color": "#EEF3FB",
+  "theme_color": "#EEF3FB",
   "icons": [
     {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]

@@ -3,8 +3,8 @@
  */
 import { dateToKey, diffDays, formatDateKey, parseDateKey } from './calendarEngine.js';
 
-const PREFS_KEY = 'sushi_cal_prefs_v2';
-const COUNTDOWNS_KEY = 'sushi_cal_countdowns_v1';
+const PREFS_KEY = 'cal_app_prefs_v2';
+const COUNTDOWNS_KEY = 'cal_app_countdowns_v1';
 
 // 默认外观与功能偏好
 export const DEFAULT_PREFS = {

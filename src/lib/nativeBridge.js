@@ -7,7 +7,7 @@ import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 
 /**
- * 同步安卓系统状态栏底色与图标深浅色（贴合素时浅/深主题）
+ * 同步安卓系统状态栏底色与图标深浅色（贴合日历浅/深主题）
  */
 export async function syncNativeStatusBar(isDark) {
   if (!Capacitor.isNativePlatform()) return;

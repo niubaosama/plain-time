@@ -1,5 +1,5 @@
 {
-  "appId": "com.sushi.calendar",
+  "appId": "com.calendar.app",
   "appName": "日历",
   "webDir": "dist",
   "android": {

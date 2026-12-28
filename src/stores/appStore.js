@@ -70,7 +70,7 @@ export const store = reactive({
   },
 });
 
-const LAST_SYS_THEME_KEY = 'sushi_cal_last_sys_theme';
+const LAST_SYS_THEME_KEY = 'cal_app_last_sys_theme';
 
 /**
  * 启动时检测系统深浅色变化：若系统外观相较上次打开发生了切换，自动同步跟随系统，避免浅/深错位

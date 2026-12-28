@@ -142,7 +142,7 @@
 
 <script setup>
 /**
- * 素时日历根组件（4-Tab 主导航 + 独立设置抽屉 + 全套桌面端快捷键）
+ * 日历根组件（5-Tab 主导航 + 独立设置抽屉 + 全套桌面端快捷键）
  */
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {

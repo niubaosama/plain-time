@@ -33,8 +33,8 @@
           var sysDark =
             window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           var sysTheme = sysDark ? 'dark' : 'light';
-          var lastSys = localStorage.getItem('sushi_cal_last_sys_theme');
-          var raw = localStorage.getItem('sushi_cal_prefs_v2');
+          var lastSys = localStorage.getItem('cal_app_last_sys_theme');
+          var raw = localStorage.getItem('cal_app_prefs_v2');
           var p = raw ? JSON.parse(raw) : {};
           var dark =
             !p.theme || p.theme === 'auto' || (lastSys && lastSys !== sysTheme)

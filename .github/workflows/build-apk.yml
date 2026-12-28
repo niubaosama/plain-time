@@ -53,11 +53,11 @@ jobs:
         run: ./gradlew assembleDebug
 
       - name: Rename APK for download
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk sushi-calendar-android.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk calendar-android.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: sushi-calendar-android-apk
-          path: sushi-calendar-android.apk
+          name: calendar-android-apk
+          path: calendar-android.apk
           retention-days: 30

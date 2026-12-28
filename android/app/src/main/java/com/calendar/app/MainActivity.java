@@ -1,4 +1,4 @@
-package com.sushi.calendar;
+package com.calendar.app;
 
 import android.graphics.Color;
 import android.os.Bundle;

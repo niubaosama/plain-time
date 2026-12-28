@@ -1,12 +1,12 @@
 /**
  * 极简离线优先 Service Worker，支持手机端添加到主屏幕后离线秒开
  */
-const CACHE_NAME = 'sushi-calendar-v1';
+const CACHE_NAME = 'calendar-app-v1';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(['./', './index.html', './manifest.webmanifest', './icon.svg']))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(['./', './index.html', './manifest.webmanifest', './icon.png']))
   );
 });
 
